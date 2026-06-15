@@ -367,7 +367,7 @@ const styles = StyleSheet.create({
   verifyBtn: {
     backgroundColor: "#6C63FF",
     paddingVertical: hp("1.5%"),
-    borderRadius: 16,
+    borderRadius: wp(3),
     alignItems: "center",
     width: "100%",
   },

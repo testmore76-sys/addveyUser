@@ -36,7 +36,8 @@ import {
 } from "react-native-responsive-screen";
 import { EvilIcons } from "@expo/vector-icons";
 import { MaterialIcons } from "@expo/vector-icons";
-import { useNavigation, useRoute } from "@react-navigation/native";
+import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
+import { emitViewHistoryUpdated } from "../utils/viewHistoryEvents";
 // import { Base_URL } from "../services/mutations";
 // import { EndPoints } from "../services/EndPoints";
 // import { mutationHandler } from "../services/mutations/mutationHandler";
@@ -81,6 +82,73 @@ const getAttributeIcon = (key: string) => {
   return "information-outline";
 };
 
+const getAttributeImage = (key: string) => {
+  const k = key.toLowerCase();
+  if (k.includes("fuel") || k === "rc") {
+    return require("../../assets/images/attr-gas.png");
+  }
+  if (k.includes("km") || k.includes("mileage")) {
+    return require("../../assets/images/attr-speed.png");
+  }
+  if (k.includes("safety") || k.includes("star") || k.includes("rating")) {
+    return require("../../assets/images/attr-star.png");
+  }
+  return null;
+};
+
+const isStarAttribute = (key: string) => {
+  const k = key.toLowerCase();
+  return k.includes("safety") || k.includes("star") || k.includes("rating");
+};
+
+const ICON_PRIORITY_PATTERNS = [
+  /fuel|rc/i,
+  /km|mileage/i,
+  /transmission|gear/i,
+  /owner|listed/i,
+  /seat|airbag/i,
+  /safety|star|rating/i,
+];
+
+const getIconAttributeEntries = (attributes: Record<string, any> = {}) => {
+  const entries = Object.entries(attributes);
+  if (!entries.length) return { iconEntries: [], detailEntries: [] };
+
+  const iconEntries: [string, any][] = [];
+  const usedKeys = new Set<string>();
+
+  ICON_PRIORITY_PATTERNS.forEach((pattern) => {
+    const match = entries.find(([key]) => pattern.test(key));
+    if (match && !usedKeys.has(match[0])) {
+      iconEntries.push(match);
+      usedKeys.add(match[0]);
+    }
+  });
+
+  const detailEntries = entries.filter(([key]) => !usedKeys.has(key));
+
+  while (iconEntries.length < 6 && detailEntries.length > 0) {
+    const next = detailEntries.shift();
+    if (next) {
+      iconEntries.push(next);
+      usedKeys.add(next[0]);
+    }
+  }
+
+  return {
+    iconEntries: iconEntries.slice(0, 6),
+    detailEntries,
+  };
+};
+
+const chunkArray = <T,>(items: T[], size: number) => {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+};
+
 const AddReviewScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
@@ -117,11 +185,22 @@ const AddReviewScreen: React.FC = () => {
   const [reportModat, setReportModal] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [similarProducts, setSimilarProducts] = useState<any[]>([]);
+  const [productDetails, setProductDetails] = useState<any>(data);
   const [activeTab, setActiveTab] = useState<PreviewTab>("Details");
   const [showStickyHeader, setShowStickyHeader] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
   const scrollContentRef = useRef<View>(null);
   const sellerMarkerRef = useRef<View>(null);
+  const heroListRef = useRef<FlatList<string>>(null);
+  const detailsSectionRef = useRef<View>(null);
+  const descriptionSectionRef = useRef<View>(null);
+  const nearbySectionRef = useRef<View>(null);
+  const tabSectionOffsets = useRef<Partial<Record<PreviewTab, number>>>({});
+  const tabSectionLayouts = useRef<
+    Partial<Record<PreviewTab, { y: number; height: number }>>
+  >({});
+  const isProgrammaticScroll = useRef(false);
+  const showStickyHeaderRef = useRef(false);
   const [sellerThreshold, setSellerThreshold] = useState(0);
 
   // Effects
@@ -129,6 +208,14 @@ const AddReviewScreen: React.FC = () => {
     handleAddView();
     getToken();
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        emitViewHistoryUpdated();
+      };
+    }, [])
+  );
 
   const getToken = async () => {
     const userToken = await AsyncStorage.getItem("authToken");
@@ -177,17 +264,29 @@ const AddReviewScreen: React.FC = () => {
 
   const handleAddView = async () => {
     const userToken = await AsyncStorage.getItem("authToken");
-    const viewUrl = EndPoints.addViewHistory + data?.id;
-    const productUrl = EndPoints.viewProdict + `${data?.id}`;
+    if (!userToken || !data?.id) return;
+
+    const viewUrl = EndPoints.addViewHistory + data.id;
+    const productUrl = EndPoints.viewProdict + `${data.id}`;
 
     try {
-      const [productRes] = await Promise.all([
+      const [productRes, viewRes] = await Promise.all([
         getApi(productUrl, undefined, userToken, true),
-        getApi(viewUrl, undefined, userToken),
+        getApi(viewUrl, undefined, userToken, true),
       ]);
 
-      if (productRes?.success) {
-        setSimilarProducts(productRes?.data?.similarProducts || []);
+      if (productRes?.success && productRes?.data) {
+        const apiData = productRes.data;
+        setSimilarProducts(apiData?.similarProducts || []);
+        setProductDetails((prev: any) => ({
+          ...prev,
+          ...apiData,
+          attributes: apiData?.attributes ?? prev?.attributes,
+        }));
+      }
+
+      if (viewRes?.success !== false) {
+        emitViewHistoryUpdated();
       }
     } catch (error) {
       console.error("Error loading product details:", error);
@@ -231,8 +330,38 @@ const AddReviewScreen: React.FC = () => {
     }
   };
 
-  const formatKey = (key) => {
-    return key.replace(/([A-Z])/g, " $1").replace(/^./, (str) => str);
+  const formatKey = (key: string) => {
+    const normalized = key.trim();
+    const specialLabels: Record<string, string> = {
+      rc: "R C",
+      rcDate: "R C Date",
+      listedBy: "Listed By",
+      insuranceDate: "Insurance Date",
+    };
+
+    if (specialLabels[normalized]) {
+      return specialLabels[normalized];
+    }
+
+    return normalized
+      .replace(/([A-Z])/g, " $1")
+      .replace(/^./, (str) => str.toUpperCase())
+      .trim();
+  };
+
+  const renderAttributeIcon = (key: string) => {
+    const imageSource = getAttributeImage(key);
+    if (imageSource) {
+      return <Image source={imageSource} style={styles.attrIconImage} />;
+    }
+
+    return (
+      <MaterialCommunityIcons
+        name={getAttributeIcon(key) as any}
+        size={wp(4)}
+        color={isStarAttribute(key) ? "#CDFF03" : "#00000080"}
+      />
+    );
   };
 
   const openDialPad = (phoneNumber: any) => {
@@ -291,13 +420,64 @@ const AddReviewScreen: React.FC = () => {
   );
 
   const imageCount = data?.images?.length || 1;
+  const productImages =
+    Array.isArray(data?.images) && data.images.length > 0 ? data.images : [];
+
+  const getProductImageSource = (item: string | any) => {
+    if (typeof item === "string") {
+      return { uri: IMAGE_BASE_URL + item };
+    }
+    return item;
+  };
+
+  const scrollToImage = (index: number) => {
+    setCurrentIndex(index);
+    heroListRef.current?.scrollToIndex({ index, animated: true });
+  };
+
+  const renderImageThumbnails = (overlay = false) => {
+    if (productImages.length <= 1) return null;
+
+    const thumbnails = (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.thumbnailRow}
+      >
+        {productImages.map((item: string, index: number) => (
+          <TouchableOpacity
+            key={`thumb-${index}`}
+            onPress={() => scrollToImage(index)}
+            activeOpacity={0.85}
+          >
+            <Image
+              source={getProductImageSource(item)}
+              style={[
+                styles.thumbnailImage,
+                currentIndex === index && styles.thumbnailImageActive,
+              ]}
+            />
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+    );
+
+    if (overlay) {
+      return <View style={styles.thumbnailOverlay}>{thumbnails}</View>;
+    }
+
+    return thumbnails;
+  };
   const categoryName =
     data?.subsubcategory?.name || data?.supersubcategory?.name || "Category";
   const categoryImage =
     data?.subsubcategory?.image || data?.supersubcategory?.image || "";
   const formattedPrice = Number(data?.price || 0).toLocaleString("en-IN");
-  const attributeEntries = Object.entries(data?.attributes || {});
-  const gridAttributes = attributeEntries.slice(0, 6);
+  const detailsData = productDetails || data;
+  const { iconEntries, detailEntries } = getIconAttributeEntries(
+    detailsData?.attributes || {}
+  );
+  const iconRows = chunkArray(iconEntries, 3);
   const showNearbyTab = [4, 5].includes(
     data?.supersubcategory?.parent?.parentCategory?.id
   );
@@ -314,23 +494,121 @@ const AddReviewScreen: React.FC = () => {
     );
   }, []);
 
+  const measureTabSection = useCallback((tab: PreviewTab, sectionRef: View | null) => {
+    if (!sectionRef || !scrollContentRef.current) return;
+    sectionRef.measureLayout(
+      scrollContentRef.current,
+      (_x, y, _w, height) => {
+        tabSectionOffsets.current[tab] = y;
+        tabSectionLayouts.current[tab] = { y, height };
+      },
+      () => {}
+    );
+  }, []);
+
+  const remeasureNearbySection = useCallback(() => {
+    measureTabSection("Nearby", nearbySectionRef.current);
+    setTimeout(() => measureTabSection("Nearby", nearbySectionRef.current), 300);
+  }, [measureTabSection]);
+
+  const measureAllTabSections = useCallback(() => {
+    measureTabSection("Details", detailsSectionRef.current);
+    measureTabSection("Description", descriptionSectionRef.current);
+    if (showNearbyTab) {
+      remeasureNearbySection();
+    }
+  }, [measureTabSection, remeasureNearbySection, showNearbyTab]);
+
+  useEffect(() => {
+    const timer = setTimeout(measureAllTabSections, 300);
+    return () => clearTimeout(timer);
+  }, [
+    measureAllTabSections,
+    iconEntries.length,
+    detailEntries.length,
+    data?.description,
+    productImages.length,
+    showNearbyTab,
+  ]);
+
+  const scrollToTab = useCallback(
+    (tab: PreviewTab) => {
+      const offset = tabSectionOffsets.current[tab];
+      setActiveTab(tab);
+
+      if (offset === undefined) return;
+
+      isProgrammaticScroll.current = true;
+      scrollRef.current?.scrollTo({
+        y: Math.max(0, offset - hp(1)),
+        animated: true,
+      });
+      setTimeout(() => {
+        isProgrammaticScroll.current = false;
+      }, 450);
+    },
+    []
+  );
+
+  const updateActiveTabFromScroll = useCallback(
+    (scrollY: number) => {
+      if (isProgrammaticScroll.current) return;
+
+      const stickyOffset = showStickyHeaderRef.current
+        ? insets.top + hp(12)
+        : hp(28);
+      const anchor = scrollY + stickyOffset;
+      let nextTab: PreviewTab = previewTabs[0];
+
+      previewTabs.forEach((tab) => {
+        const layout = tabSectionLayouts.current[tab];
+        if (!layout) return;
+
+        const sectionStart = layout.y;
+        const sectionEnd = layout.y + layout.height;
+
+        if (anchor >= sectionStart && anchor < sectionEnd) {
+          nextTab = tab;
+        }
+      });
+
+      if (nextTab === previewTabs[0]) {
+        previewTabs.forEach((tab) => {
+          const layout = tabSectionLayouts.current[tab];
+          if (layout && anchor >= layout.y) {
+            nextTab = tab;
+          }
+        });
+      }
+
+      setActiveTab((prev) => (prev !== nextTab ? nextTab : prev));
+    },
+    [previewTabs, insets.top]
+  );
+
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       const scrollY = event.nativeEvent.contentOffset.y;
+      updateActiveTabFromScroll(scrollY);
       setShowStickyHeader((prev) => {
         if (sellerThreshold <= 0) return false;
         const showAt = sellerThreshold - insets.top - hp(0.3);
         const hideAt = sellerThreshold - insets.top - hp(1.2);
-        if (!prev && scrollY >= showAt) return true;
-        if (prev && scrollY < hideAt) return false;
-        return prev;
+        const next = !prev && scrollY >= showAt
+          ? true
+          : prev && scrollY < hideAt
+            ? false
+            : prev;
+        showStickyHeaderRef.current = next;
+        return next;
       });
     },
-    [sellerThreshold, insets.top]
+    [sellerThreshold, insets.top, updateActiveTabFromScroll]
   );
 
   const scrollToTop = () => {
     scrollRef.current?.scrollTo({ y: 0, animated: true });
+    showStickyHeaderRef.current = false;
     setShowStickyHeader(false);
   };
 
@@ -342,7 +620,7 @@ const AddReviewScreen: React.FC = () => {
           <TouchableOpacity
             key={tab}
             style={styles.tabItem}
-            onPress={() => setActiveTab(tab)}
+            onPress={() => scrollToTab(tab)}
           >
             <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
               {tab}
@@ -465,25 +743,38 @@ const AddReviewScreen: React.FC = () => {
           onLayout={measureScrollThresholds}
         >
         {/* Hero image slider */}
-        <View style={styles.heroSection}>
+        <View
+          style={[
+            styles.heroSection,
+            productImages.length > 1 && styles.heroSectionWithThumbs,
+          ]}
+        >
+          <View style={styles.heroImageClip}>
           <FlatList
+            ref={heroListRef}
             data={data?.images}
             horizontal
             pagingEnabled
             keyExtractor={(_, index) => index.toString()}
             renderItem={({ item }) => (
               <Image
-                source={
-                  typeof item === "string"
-                    ? { uri: IMAGE_BASE_URL + item }
-                    : item
-                }
+                source={getProductImageSource(item)}
                 style={styles.heroImage}
               />
             )}
             showsHorizontalScrollIndicator={false}
             onViewableItemsChanged={onViewableItemsChanged}
+            viewabilityConfig={{ itemVisiblePercentThreshold: 50 }}
+            onScrollToIndexFailed={(info) => {
+              setTimeout(() => {
+                heroListRef.current?.scrollToIndex({
+                  index: info.index,
+                  animated: true,
+                });
+              }, 100);
+            }}
           />
+          </View>
 
           <View style={[styles.heroTopBar, { paddingTop: insets.top + hp(0.8) }]}>
             <TouchableOpacity
@@ -510,12 +801,28 @@ const AddReviewScreen: React.FC = () => {
           </View>
 
           <View style={styles.pageBadge}>
-            <Text style={styles.pageBadgeText}>
-              {currentIndex + 1}/{imageCount}
-            </Text>
+            <View style={styles.pageBadgeInner}>
+              <Ionicons name="image-outline" size={14} color="#fff" />
+              <Text style={styles.pageBadgeText}>
+                {currentIndex + 1}/{imageCount}
+              </Text>
+            </View>
           </View>
 
-          <View style={styles.dotsContainer}>
+          {!!data?.type && (
+            <View style={styles.typeBadge}>
+              <Text style={styles.typeBadgeText}>
+                {String(data.type).toLowerCase()}
+              </Text>
+            </View>
+          )}
+
+          <View
+            style={[
+              styles.dotsContainer,
+              productImages.length > 1 && styles.dotsContainerWithThumbs,
+            ]}
+          >
             {data?.images?.map((_, index) => (
               <View
                 key={index}
@@ -523,6 +830,8 @@ const AddReviewScreen: React.FC = () => {
               />
             ))}
           </View>
+
+          {renderImageThumbnails(true)}
         </View>
 
         {/* Stats action row */}
@@ -548,7 +857,10 @@ const AddReviewScreen: React.FC = () => {
           )}
           {renderStatAction(
             "shares",
-            <Ionicons name="share-social-outline" size={hp(2.2)} color="#6C63FF" />,
+            <Image
+              source={require("../../assets/images/share-icon.png")}
+              style={styles.statShareIcon}
+            />,
             String(data?.shares ?? 0),
             handleShare
           )}
@@ -656,77 +968,112 @@ const AddReviewScreen: React.FC = () => {
           </View>
         </View>
 
+        {renderTabBar()}
+
         <View style={styles.tabContent}>
-          {activeTab === "Details" && (
+          <View
+            ref={detailsSectionRef}
+            collapsable={false}
+            onLayout={() => {
+              measureTabSection("Details", detailsSectionRef.current);
+            }}
+          >
             <View style={styles.detailsCard}>
               <Text style={styles.detailsHeading}>Details</Text>
 
-              {gridAttributes.length > 0 && (
-                <View style={styles.attrIconGrid}>
-                  {gridAttributes.map(([key, value]) => (
-                    <View key={key} style={styles.attrGridItem}>
-                      <MaterialCommunityIcons
-                        name={getAttributeIcon(key) as any}
-                        size={hp(3.2)}
-                        color="#333333"
-                      />
-                      <Text style={styles.attrGridValue} numberOfLines={2}>
-                        {String(value)}
-                      </Text>
+              {iconRows.length > 0 && (
+                <View style={styles.attrIconSection}>
+                  {iconRows.map((row, rowIndex) => (
+                    <View key={`icon-row-${rowIndex}`} style={styles.threeColumnRow}>
+                      {row.map(([key, value]) => (
+                        <View key={key} style={styles.iconWithTextRow}>
+                          {renderAttributeIcon(key)}
+                          <Text style={styles.attrInlineValue} numberOfLines={1}>
+                            {String(value)}
+                          </Text>
+                        </View>
+                      ))}
                     </View>
                   ))}
                 </View>
               )}
 
-              {attributeEntries.map(([key, value], index) => {
+              {detailEntries.map(([key, value], index) => {
                 if (index % 2 !== 0) return null;
-                const next = attributeEntries[index + 1];
+                const next = detailEntries[index + 1];
                 return (
                   <View key={key} style={styles.specRow}>
                     <View style={styles.specCol}>
                       <Text style={styles.keyText}>{formatKey(key)}</Text>
                       <Text style={styles.valueText}>{String(value)}</Text>
                     </View>
-                    {next && (
+                    {next ? (
                       <View style={styles.specCol}>
                         <Text style={styles.keyText}>{formatKey(next[0])}</Text>
                         <Text style={styles.valueText}>{String(next[1])}</Text>
                       </View>
+                    ) : (
+                      <View style={styles.specCol} />
                     )}
                   </View>
                 );
               })}
 
-              {attributeEntries.length === 0 && (
+              {iconEntries.length === 0 && detailEntries.length === 0 && (
                 <Text style={styles.emptyTabText}>No details available</Text>
               )}
             </View>
-          )}
+          </View>
 
-          {activeTab === "Description" && (
+          <View
+            ref={descriptionSectionRef}
+            collapsable={false}
+            onLayout={() => {
+              measureTabSection("Description", descriptionSectionRef.current);
+            }}
+          >
             <View style={styles.detailsCard}>
               <Text style={styles.detailsHeading}>Description</Text>
-              <Text style={styles.valueTextBottom}>{data?.description}</Text>
-              {data?.images?.map((item: string, index: number) => (
-                <Image
-                  key={`desc-img-${index}`}
-                  source={{ uri: IMAGE_BASE_URL + item }}
-                  style={styles.fullWidthImage}
-                />
-              ))}
-            </View>
-          )}
+              {!!data?.description && (
+                <Text style={styles.valueTextBottom}>{data?.description}</Text>
+              )}
 
-          {activeTab === "Nearby" && showNearbyTab && (
-            <View style={styles.detailsCard}>
-              <NearByScreen
-                route={{
-                  params: {
-                    lat: data?.location?.latitude ?? data?.location?.lat,
-                    lng: data?.location?.longitude ?? data?.location?.lng,
-                  },
-                }}
-              />
+              {productImages.length > 0 && (
+                <View style={styles.descriptionImagesSection}>
+                  {renderImageThumbnails()}
+                  <Image
+                    source={getProductImageSource(productImages[currentIndex])}
+                    style={styles.descriptionPreviewImage}
+                  />
+                </View>
+              )}
+
+              {!data?.description && productImages.length === 0 && (
+                <Text style={styles.emptyTabText}>No description available</Text>
+              )}
+            </View>
+          </View>
+
+          {showNearbyTab && (
+            <View
+              ref={nearbySectionRef}
+              collapsable={false}
+              onLayout={() => {
+                remeasureNearbySection();
+              }}
+            >
+              <View style={styles.detailsCard}>
+                <NearByScreen
+                  embedded
+                  onContentLayout={remeasureNearbySection}
+                  route={{
+                    params: {
+                      lat: data?.location?.latitude ?? data?.location?.lat,
+                      lng: data?.location?.longitude ?? data?.location?.lng,
+                    },
+                  }}
+                />
+              </View>
             </View>
           )}
         </View>
@@ -869,7 +1216,7 @@ const AddReviewScreen: React.FC = () => {
             <Text style={styles.messageText}>Chat</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
+          {/* <TouchableOpacity
             style={styles.iconButton}
             onPress={
               () => setModalVisible(true)
@@ -877,7 +1224,7 @@ const AddReviewScreen: React.FC = () => {
             }
           >
             <AntDesign name="info-circle" size={hp(2.2)} color="#00000075" />
-          </TouchableOpacity>
+          </TouchableOpacity> */}
         </View>
       </View>
       <ReportDetailModal
@@ -1003,6 +1350,14 @@ const styles = StyleSheet.create({
     height: hp(32),
     position: "relative",
     marginBottom: hp(0.5),
+    overflow: "visible",
+  },
+  heroSectionWithThumbs: {
+    marginBottom: hp(4.5),
+  },
+  heroImageClip: {
+    width: "100%",
+    height: hp(32),
     overflow: "hidden",
     borderBottomLeftRadius: wp(5),
     borderBottomRightRadius: wp(5),
@@ -1043,19 +1398,73 @@ const styles = StyleSheet.create({
   pageBadge: {
     position: "absolute",
     bottom: hp(2.8),
-    alignSelf: "center",
-    left: 0,
-    right: 0,
-    alignItems: "center",
+    right: 15,
+    zIndex: 5,
   },
-  pageBadgeText: {
+  pageBadgeInner: {
+    flexDirection: "row",
+    alignItems: "center",
     backgroundColor: "rgba(0,0,0,0.45)",
-    color: "#FFFFFF",
-    fontSize: hp(1.5),
-    paddingHorizontal: wp(3),
+    paddingHorizontal: wp(2.5),
     paddingVertical: hp(0.4),
     borderRadius: wp(3),
-    overflow: "hidden",
+    gap: 4,
+  },
+  pageBadgeText: {
+    color: "#FFFFFF",
+    fontSize: hp(1.5),
+  },
+  typeBadge: {
+    position: "absolute",
+    bottom: hp(5.5),
+    left: wp(4),
+    backgroundColor: "#6C63FF",
+    paddingHorizontal: wp(3),
+    paddingVertical: hp(0.45),
+    borderRadius: wp(2),
+    zIndex: 16,
+  },
+  typeBadgeText: {
+    color: "#FFFFFF",
+    fontSize: wp(3),
+    fontFamily: "Poppins-Medium",
+    textTransform: "lowercase",
+  },
+  thumbnailOverlay: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: -hp(3.2),
+    zIndex: 15,
+  },
+  thumbnailRow: {
+    paddingHorizontal: wp(4),
+    alignItems: "center",
+    gap: wp(2.5),
+  },
+  thumbnailImage: {
+    width: wp(18),
+    height: wp(14),
+    borderRadius: wp(2),
+    resizeMode: "cover",
+    borderWidth: 1,
+    borderColor: "#E0E0E0",
+    backgroundColor: "#F5F5F5",
+  },
+  thumbnailImageActive: {
+    borderWidth: 2,
+    borderColor: "#000000",
+  },
+  descriptionImagesSection: {
+    marginTop: hp(1),
+  },
+  descriptionPreviewImage: {
+    width: "100%",
+    height: hp(22),
+    borderRadius: wp(3),
+    resizeMode: "cover",
+    marginTop: hp(1),
+    backgroundColor: "#F5F5F5",
   },
   statsActionRow: {
     flexDirection: "row",
@@ -1067,7 +1476,7 @@ const styles = StyleSheet.create({
   statActionItem: {
     alignItems: "center",
     width: wp(15),
-    marginRight: wp(1),
+    marginRight: wp(4.6),
   },
   statActionCircle: {
     width: wp(11),
@@ -1078,6 +1487,11 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
+  },
+  statShareIcon: {
+    width: hp(2.2),
+    height: hp(2.2),
+    resizeMode: "contain",
   },
   statActionLabel: {
     fontSize: hp(1.35),
@@ -1190,6 +1604,10 @@ const styles = StyleSheet.create({
     right: 0,
     flexDirection: "row",
     justifyContent: "center",
+    zIndex: 12,
+  },
+  dotsContainerWithThumbs: {
+    bottom: hp(5),
   },
   dot: {
     width: wp("1.3%"),
@@ -1199,8 +1617,8 @@ const styles = StyleSheet.create({
     marginHorizontal: wp("1%"),
   },
   activeDot: {
-    backgroundColor: "#6C63FF",
-    width: wp("1.3%"),
+    backgroundColor: "#FFF",
+    width: wp("7%"),
     height: wp("1.3%"),
   },
   topRightIcons: {
@@ -1470,29 +1888,28 @@ const styles = StyleSheet.create({
     marginBottom: hp(1.5),
     fontFamily: "Poppins-Bold",
   },
-  attrIconGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+  attrIconSection: {
     marginBottom: hp(2),
   },
-  attrGridItem: {
-    width: "33.33%",
-    alignItems: "center",
-    paddingVertical: hp(1.2),
-    paddingHorizontal: wp(1),
+  attrIconImage: {
+    width: wp(5),
+    height: wp(5),
+    resizeMode: "contain",
+    marginHorizontal: wp(1),
   },
-  attrGridValue: {
-    fontSize: hp(1.5),
+  attrInlineValue: {
+    flex: 1,
+    fontSize: wp(3.6),
     fontWeight: "700",
     color: "#000",
-    textAlign: "center",
-    marginTop: hp(0.6),
     fontFamily: "Poppins-Bold",
+    marginHorizontal: wp(1.5),
   },
   specRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: hp(1.5),
+    marginBottom: hp(2),
+    paddingTop: hp(0.5),
   },
   specCol: {
     width: "48%",
@@ -1506,7 +1923,7 @@ const styles = StyleSheet.create({
 
   detailsCard: {
     marginTop: hp(0.9),
-    marginHorizontal: wp("6%"),
+    marginHorizontal: wp("2%"),
     backgroundColor: "#fff",
     marginBottom: hp(1),
   },
@@ -1531,8 +1948,8 @@ const styles = StyleSheet.create({
 
   threeColumnRow: {
     flexDirection: "row",
-    marginLeft: wp(2),
-    paddingVertical: hp(0.5),
+    alignItems: "center",
+    marginBottom: hp(1.2),
     width: "100%",
   },
   threeColumnRowBottom: {
@@ -1543,7 +1960,8 @@ const styles = StyleSheet.create({
   iconWithTextRow: {
     flexDirection: "row",
     alignItems: "center",
-    width: "30%",
+    width: "33.33%",
+    paddingRight: wp(1),
   },
 
   brandRows: {

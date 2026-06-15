@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   View,
   Text,
@@ -14,9 +14,19 @@ import {
 } from "react-native-responsive-screen";
 
 interface FilterModalProps {
+  visible?: boolean;
   onClose: () => void;
   onApplyFilters: (filters: Partial<FilterState>) => void;
+  onClearAll?: () => void;
   initialFilters?: FilterState;
+  activeParentCategory?: { id?: string; name?: string };
+  activeSubCategory?: { id?: string; _id?: string; name?: string; title?: string };
+  siblingSubcategories?: Array<{
+    id?: string;
+    _id?: string;
+    name?: string;
+    title?: string;
+  }>;
 }
 
 export interface FilterState {
@@ -70,101 +80,204 @@ const FILTER_CONFIG = {
 };
 
 const FilterModal: React.FC<FilterModalProps> = ({
+  visible = true,
   onClose,
   onApplyFilters,
+  onClearAll,
   initialFilters,
+  activeParentCategory,
+  activeSubCategory,
+  siblingSubcategories = [],
 }) => {
   const [selected, setSelected] = useState<{ [key: string]: boolean }>({});
   const [budgetRange, setBudgetRange] = useState({ min: 0, max: 30 });
+  const wasVisibleRef = useRef(false);
 
-  // Initialize with existing filters
+  const isContextMode = siblingSubcategories.length > 0;
+
+  const subCategoryOptions = useMemo(
+    () =>
+      siblingSubcategories
+        .map((item) => item.name || item.title)
+        .filter(Boolean) as string[],
+    [siblingSubcategories]
+  );
+
+  const subCategoryIdByName = useMemo(() => {
+    const map: Record<string, string> = {};
+    siblingSubcategories.forEach((item) => {
+      const name = item.name || item.title;
+      const id = item.id || item._id;
+      if (name && id) {
+        map[name] = id;
+      }
+    });
+    return map;
+  }, [siblingSubcategories]);
+
+  const activeSubCategoryName =
+    activeSubCategory?.name || activeSubCategory?.title || "";
+
+  const categorySectionTitle = isContextMode
+    ? `Select ${activeParentCategory?.name || "Category"} Type`
+    : "Select Category";
+
+  const categoryOptions = isContextMode
+    ? subCategoryOptions
+    : FILTER_CONFIG.category.options;
+
+  // Sync local state only when modal opens (not on every parent re-render)
   useEffect(() => {
-    console.log("Initial filters:", initialFilters);
-    if (initialFilters) {
-      const newSelected: { [key: string]: boolean } = {};
+    const justOpened = visible && !wasVisibleRef.current;
+    wasVisibleRef.current = visible;
 
-      // Initialize category filters
-      if (initialFilters.category) {
-        initialFilters.category.forEach((value) => {
-          newSelected[value] = true;
-        });
-      }
+    if (!justOpened) return;
 
-      // Initialize vehicleType filters
-      if (initialFilters.vehicleType) {
-        initialFilters.vehicleType.forEach((value) => {
-          newSelected[value] = true;
-        });
-      }
+    const newSelected: { [key: string]: boolean } = {};
 
-      setSelected(newSelected);
-
-      if (initialFilters.budget) {
-        setBudgetRange(initialFilters.budget);
-      }
+    if (initialFilters?.vehicleType) {
+      initialFilters.vehicleType.forEach((value) => {
+        newSelected[value] = true;
+      });
     }
-  }, [initialFilters]);
+
+    if (isContextMode) {
+      if (initialFilters?.superSubCategory) {
+        const matchedName = subCategoryOptions.find(
+          (name) => subCategoryIdByName[name] === initialFilters.superSubCategory
+        );
+        if (matchedName) {
+          newSelected[matchedName] = true;
+        }
+      }
+    } else if (initialFilters?.category) {
+      initialFilters.category.forEach((value) => {
+        newSelected[value] = true;
+      });
+    }
+
+    setSelected(newSelected);
+    setBudgetRange(initialFilters?.budget || { min: 0, max: 30 });
+  }, [
+    visible,
+    initialFilters,
+    isContextMode,
+    subCategoryOptions,
+    subCategoryIdByName,
+  ]);
+
+  const getSelectedSubCategoryId = () => {
+    const selectedName = subCategoryOptions.find((name) => selected[name]);
+    if (selectedName) {
+      return subCategoryIdByName[selectedName];
+    }
+    return activeSubCategory?.id || activeSubCategory?._id;
+  };
+
+  const getFilterData = () => {
+    const selectedTypes = FILTER_CONFIG.vehicleType.options.filter(
+      (opt) => selected[opt]
+    );
+
+    if (isContextMode) {
+      const superSubCategoryId = getSelectedSubCategoryId();
+      return {
+        category: [],
+        listType: selectedTypes,
+        budget: budgetRange,
+        superSubCategory: superSubCategoryId,
+        queryUrl: buildFilterUrl(superSubCategoryId),
+      };
+    }
+
+    const selectedCategories = FILTER_CONFIG.category.options.filter(
+      (opt) => selected[opt]
+    );
+
+    return {
+      category: selectedCategories,
+      listType: selectedTypes,
+      budget: budgetRange,
+      queryUrl: buildFilterUrl(),
+    };
+  };
 
   const toggleSelection = (key: string) => {
-    setSelected((prev) => ({ ...prev, [key]: !prev[key] }));
+    setSelected((prev) => {
+      let updated: { [key: string]: boolean };
+
+      if (isContextMode && subCategoryOptions.includes(key)) {
+        const wasSelected = prev[key];
+        updated = { ...prev };
+        subCategoryOptions.forEach((opt) => {
+          updated[opt] = false;
+        });
+        updated[key] = !wasSelected;
+      } else {
+        updated = { ...prev, [key]: !prev[key] };
+      }
+
+      return updated;
+    });
   };
 
   const handleClearAll = () => {
     setSelected({});
     setBudgetRange({ min: 0, max: 30 });
+    onClearAll?.();
   };
 
-  const buildFilterUrl = (): string => {
+  const buildFilterUrl = (superSubCategoryId?: string): string => {
     const params: string[] = [];
 
-    // Build URL parameters from selected filters
-    Object.entries(FILTER_CONFIG).forEach(([category, config]) => {
-      // Type guard to check if config has options
-      const hasOptions = 'options' in config;
-      if (hasOptions) {
-        // Safe to access config.options and config.urlBuilder because we checked options exists
-        // However, TS inference on union is tricky. We can cast config.
-        const listConfig = config as { key: string; options: string[]; urlBuilder: (val: string[]) => string };
-        const selectedValues = listConfig.options.filter((opt) => selected[opt]);
-        if (selectedValues.length > 0 && listConfig.urlBuilder) {
-          const paramValue = listConfig.urlBuilder(selectedValues);
-          params.push(`${listConfig.key}=${encodeURIComponent(paramValue)}`);
+    if (isContextMode && superSubCategoryId) {
+      params.push(`superSubCategory=${encodeURIComponent(superSubCategoryId)}`);
+    } else {
+      Object.entries(FILTER_CONFIG).forEach(([category, config]) => {
+        const hasOptions = "options" in config;
+        if (hasOptions) {
+          const listConfig = config as {
+            key: string;
+            options: string[];
+            urlBuilder: (val: string[]) => string;
+          };
+          const selectedValues = listConfig.options.filter((opt) => selected[opt]);
+          if (selectedValues.length > 0 && listConfig.urlBuilder) {
+            const paramValue = listConfig.urlBuilder(selectedValues);
+            params.push(`${listConfig.key}=${encodeURIComponent(paramValue)}`);
+          }
         }
-      } else if (category === "budget") {
-        if (budgetRange.min > 0 || budgetRange.max < 30) {
-          params.push(`minPrice=${budgetRange.min * 1000}`);
-          params.push(`maxPrice=${budgetRange.max * 100000}`);
-        }
-      }
-    });
+      });
+    }
+
+    const selectedTypes = FILTER_CONFIG.vehicleType.options.filter(
+      (opt) => selected[opt]
+    );
+    if (selectedTypes.length > 0) {
+      params.push(`type=${encodeURIComponent(selectedTypes.join(","))}`);
+    }
+
+    if (budgetRange.min > 0 || budgetRange.max < 30) {
+      params.push(`minPrice=${budgetRange.min * 1000}`);
+      params.push(`maxPrice=${budgetRange.max * 100000}`);
+    }
 
     return params.length > 0 ? `?${params.join("&")}` : "";
   };
 
   const handleApplyFilters = () => {
-    // Construct FilterState from selected options
-    const newFilters: Partial<FilterState> = {};
+    const filterData = getFilterData();
 
-    // Process categories
-    const selectedCategories = FILTER_CONFIG.category.options.filter(opt => selected[opt]);
-    if (selectedCategories.length > 0) {
-      newFilters.category = selectedCategories;
-    } else {
-      newFilters.category = [];
+    const newFilters: Partial<FilterState> = {
+      category: filterData.category,
+      vehicleType: filterData.listType,
+      budget: filterData.budget,
+    };
+
+    if (isContextMode && filterData.superSubCategory) {
+      newFilters.superSubCategory = filterData.superSubCategory;
     }
 
-    // Process vehicleType (List Type)
-    const selectedTypes = FILTER_CONFIG.vehicleType.options.filter(opt => selected[opt]);
-    if (selectedTypes.length > 0) {
-      newFilters.vehicleType = selectedTypes;
-    } else {
-      newFilters.vehicleType = [];
-    }
-
-    // Process budget
-    newFilters.budget = budgetRange;
-
-    console.log("Applying filters:", newFilters);
     onApplyFilters(newFilters);
   };
 
@@ -230,7 +343,11 @@ const FilterModal: React.FC<FilterModalProps> = ({
           thumbTintColor="#4A46FE"
           value={budgetRange.max}
           onValueChange={(value) =>
-            setBudgetRange((prev) => ({ ...prev, max: value }))
+            setBudgetRange((prev) => {
+              const updated = { ...prev, max: value };
+              console.log("Filter budget changed:", updated);
+              return updated;
+            })
           }
         />
       </View>
@@ -246,19 +363,23 @@ const FilterModal: React.FC<FilterModalProps> = ({
   const getSelectedFilters = () => {
     const selectedFilters = [];
 
-    Object.entries(FILTER_CONFIG).forEach(([category, config]) => {
-      const hasOptions = 'options' in config;
-      if (hasOptions) {
-        const listConfig = config as { title: string; options: string[] };
-        const selectedValues = listConfig.options.filter((opt) => selected[opt]);
-        if (selectedValues.length > 0) {
-          selectedFilters.push({
-            category: listConfig.title,
-            values: selectedValues
-          });
-        }
-      }
-    });
+    const selectedCategoryValues = categoryOptions.filter((opt) => selected[opt]);
+    if (selectedCategoryValues.length > 0) {
+      selectedFilters.push({
+        category: categorySectionTitle,
+        values: selectedCategoryValues,
+      });
+    }
+
+    const selectedTypes = FILTER_CONFIG.vehicleType.options.filter(
+      (opt) => selected[opt]
+    );
+    if (selectedTypes.length > 0) {
+      selectedFilters.push({
+        category: "List Type",
+        values: selectedTypes,
+      });
+    }
 
     if (budgetRange.min > 0 || budgetRange.max < 30) {
       selectedFilters.push({
@@ -308,14 +429,11 @@ const FilterModal: React.FC<FilterModalProps> = ({
         )}
 
         <ScrollView showsVerticalScrollIndicator={false}>
-          {/* Category */}
-          {renderOption("Select Category", FILTER_CONFIG.category.options)}
-
-          {/* List Type */}
-          {renderOption("List Type", FILTER_CONFIG.vehicleType.options)}
-
-          {/* Budget Section */}
-          {renderBudgetSection()}
+        {renderOption(categorySectionTitle, categoryOptions)}
+        {renderOption("List Type", FILTER_CONFIG.vehicleType.options)}
+        {renderBudgetSection()}
+                              
+         
 
           {/* Results Button */}
           <TouchableOpacity

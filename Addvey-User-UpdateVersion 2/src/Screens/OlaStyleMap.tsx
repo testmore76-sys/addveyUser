@@ -1009,7 +1009,7 @@ const styles = StyleSheet.create({
   searchIcon: { marginRight: wp("2%") },
   searchInput: {
     flex: 1,
-    fontSize: hp("1.8%"),
+    fontSize: hp("1.5%"),
     color: "#000",
     paddingVertical: 0,
   },
@@ -1049,7 +1049,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#6C63FF",
   },
   filterButtonText: {
-    fontSize: wp(3.5),
+    fontSize: wp(3.0),
     color: "#555",
   },
   activeFilterButtonText: {
@@ -1070,7 +1070,7 @@ const styles = StyleSheet.create({
 
   },
   activeFiltersText: {
-    fontSize: wp("3.2%"),
+    fontSize: wp("3.0%"),
     color: "#666",
     fontFamily: "Poppins-Medium",
   },
@@ -1125,6 +1125,6 @@ const styles = StyleSheet.create({
     resizeMode: "contain",
     marginRight: wp(2),
   },
-  propertyTabText: { fontSize: wp(3.6), color: "#555" },
+  propertyTabText: { fontSize: wp(3.0), color: "#555" },
   activePropertyTabText: { color: "#000", fontWeight: "600" },
 });

@@ -31,7 +31,7 @@ const InfoReportScreen: React.FC<InfoReportScreenProps> = ({
             <View style={styles.overlay}>
                 {/* Close button outside modal */}
                 <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
-                    <Ionicons name="close-circle" size={hp(5.2)} color="white" />
+                    <Ionicons name="close-circle" size={hp(3.5)} color="white" />
                 </TouchableOpacity>
 
                 {/* Modal content */}
@@ -83,8 +83,8 @@ const InfoReportScreen: React.FC<InfoReportScreenProps> = ({
 
                     </ScrollView>
                     <TouchableOpacity style={styles.reportButton} onPress={reportPress}>
-                        <Feather name="alert-triangle" size={18} color="#fff" />
-                        <Text style={styles.reportButtonText}>Report Ad</Text>
+                        <Feather name="alert-triangle" size={18} color="#FF0303" />
+                        <Text style={styles.reportButtonText}>Report</Text>
                     </TouchableOpacity>
                 </View>
             </View>
@@ -106,10 +106,13 @@ const styles = StyleSheet.create({
         borderTopRightRadius: wp("5%"),
         padding: wp("5%"),
         maxHeight: hp("75%"),
+        marginBottom: hp(4),
     },
     closeBtn: {
         alignSelf: 'flex-end',
         zIndex: 10,
+        marginBottom: hp(1),
+        marginRight: wp(2),
     },
     title: {
         fontSize: wp("4.5%"),
@@ -164,14 +167,15 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#FF0303',
-        paddingVertical: hp(1.8),
+        borderWidth: 1,
+        borderColor: '#FF0303',
+        paddingVertical: hp(1),
         borderRadius: wp(3),
         marginTop: hp(2),
         gap: wp(2),
     },
     reportButtonText: {
-        color: '#fff',
+        color: '#FF0303',
         fontSize: wp(4),
         fontFamily: 'Poppins-Medium',
     },

@@ -53,8 +53,8 @@ const images: { [key: string]: any } = {
   bulb: require("../../assets/images/bulb.png"),
   img1: require("../../assets/images/1.png"),
   img2: require("../../assets/images/2.png"),
-  img3: require("../../assets/images/3.png"),
-  tabAddvey: require("../../assets/images/add.png"),
+  img3: require("../../assets/images/bysell.png"),
+  tabAddvey: require("../../assets/images/bysell.png"),
   tabBuySell: require("../../assets/images/by.png"),
   profile: require("../../assets/images/profile.png"),
   slide1: require("../../assets/images/1.png"),
@@ -390,8 +390,11 @@ const HomeScreen: React.FC = () => {
                 })
               }
             >
+              <Image
+                source={require("../../assets/images/Vector.png")}
+                style={styles.locationIcon}
+              />
               <Text style={styles.location} numberOfLines={1}>
-                <MaterialIcons name="location-on" size={wp("4%")} color="red" />{" "}
                 {getSession()?.village || getSession()?.city || getSession()?.fullAddress?.split(",")[0] || currentLocation?.city || currentLocation?.fullAddress?.split(",")[0] || "Select Location"}
               </Text>
               <Ionicons name="chevron-down" size={wp("3.5%")} color="#FF0303" />
@@ -479,7 +482,10 @@ const HomeScreen: React.FC = () => {
             //  { hideHeaderAndSearch: true }
           )}>
             <View style={styles.bellContainer}>
-              <Octicons name="bell" size={24} color="black" />
+              <Image
+                source={require("../../assets/images/bell-icon.png")}
+                style={styles.bellIcon}
+              />
               {/* <View style={styles.badge}>
                 <Text style={styles.badgeText}>12</Text>
               </View> */}
@@ -490,11 +496,7 @@ const HomeScreen: React.FC = () => {
             onPress={() => navigation.navigate("MainProfile")}
           >
             <Image
-              source={
-                profileData?.image
-                  ? buildImageSource(profileData?.image)
-                  : NO_IMAGE_PLACEHOLDER
-              }
+              source={require("../../assets/images/person-icon.png")}
               style={styles.profileIcon}
             />
           </TouchableOpacity>
@@ -632,8 +634,8 @@ const HomeScreen: React.FC = () => {
         </View>
 
         <AppCard
-          heading="Addvey User App"
-          image={require("../../assets/images/blackvend.png")}
+          heading=" I Want to Sell/Rent/Lease"
+          image={require("../../assets/images/addvey-buysell.png")}
           title="Addvey"
           subtitle="Online marketplace"
           category="Property"
@@ -662,8 +664,9 @@ const HomeScreen: React.FC = () => {
 
           <View style={styles.imageRow}>
             <Image source={images.img1} style={styles.rowImage} />
+           
+            <Image source={images.img3} style={styles.circularRowImage} />
             <Image source={images.img2} style={styles.rowImage} />
-            <Image source={images.img3} style={styles.rowImage} />
           </View>
         </View>
 
@@ -710,7 +713,7 @@ const HomeScreen: React.FC = () => {
             style={styles.tab}
             onPress={() => setActiveTab("Addvey")}
           >
-            <Image source={images.tabAddvey} style={styles.tabIcon} />
+            <Image source={images.tabAddvey} style={styles.tabIconCircular} />
             <Text style={styles.tabText}>Addvey</Text>
           </TouchableOpacity>
 
@@ -790,11 +793,7 @@ const HomeScreen: React.FC = () => {
                   <View style={styles.verticalDivider} />
 
                   <TouchableOpacity style={styles.micIcon} onPress={toggleVoiceSearch}>
-                    <Ionicons
-                      name={isListening ? "mic" : "mic-outline"}
-                      size={20}
-                      color={isListening ? "#6C63FF" : "#ff5200"}
-                    />
+                    <Image source={require("../../assets/images/mic.png")} style={styles.bellIcon} />
                   </TouchableOpacity>
                 </View>
                 <TouchableOpacity
@@ -860,11 +859,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    borderBottomWidth: 1,
-    borderBottomColor: "#eee",
+    // borderBottomWidth: 1,
+    // borderBottomColor: "#eee",
     backgroundColor: "#fff",
   },
   locationContainer: { flexDirection: "row", alignItems: "center" },
+  locationIcon: {
+    width: wp("4%"),
+    height: wp("3.5%"),
+    marginRight: wp("1%"),
+    resizeMode: "contain",
+    marginBottom: hp(0.5),
+  },
   searchSection: {
     backgroundColor: "#fff",
     paddingBottom: hp(1.2),
@@ -872,8 +878,14 @@ const styles = StyleSheet.create({
     borderBottomColor: "#EEEEEE",
   },
   main: {
+    width: 35,
+    height: 35,
     backgroundColor: "#eee",
-    borderRadius: wp("5%"),
+    borderRadius: wp(35),
+    padding: wp("3%"),
+    resizeMode: "contain",
+    alignItems: "center",
+    justifyContent: "center",
   },
   location: {
     fontSize: wp("4%"),
@@ -891,6 +903,11 @@ const styles = StyleSheet.create({
   },
   rightIcons: { flexDirection: "row", alignItems: "center" },
   bellContainer: { marginRight: wp("4%") },
+  bellIcon: {
+    width: 20,
+    height: 20,
+    resizeMode: "contain",
+  },
   badge: {
     position: "absolute",
     top: -hp("0.5%"),
@@ -901,9 +918,9 @@ const styles = StyleSheet.create({
   },
   badgeText: { color: "#fff", fontSize: wp("1.8%"), fontWeight: "700" },
   profileIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 50,
+    width:16,
+    height: 16,
+    // borderRadius: 50,
     resizeMode: "contain",
   },
   sliderContainer: {
@@ -976,6 +993,7 @@ const styles = StyleSheet.create({
     marginTop: hp("1%"),
     paddingHorizontal: wp("6%"),
     marginBottom: hp(4),
+    gap:5
   },
   sectionBottomPerfect: { marginTop: hp("4%"), paddingHorizontal: wp("6%") },
   sectionBottom: { paddingHorizontal: wp("6%") },
@@ -1031,6 +1049,14 @@ const styles = StyleSheet.create({
     resizeMode: "contain",
     marginRight: wp(2),
   },
+  circularRowImage: {
+    width: wp("10%"),
+    height: wp("10%"),
+    borderRadius: wp("5%"),
+    resizeMode: "cover",
+    marginRight: wp(2),
+    marginTop: hp(1.5),
+  },
   footerText: {
     color: "black",
     fontSize: wp("3.5%"),
@@ -1075,6 +1101,13 @@ const styles = StyleSheet.create({
     width: wp("6.5%"),
     height: wp("6.5%"),
     resizeMode: "contain",
+    marginRight: wp(3),
+  },
+  tabIconCircular: {
+    width: wp("6.5%"),
+    height: wp("6.5%"),
+    borderRadius: wp("3.25%"),
+    resizeMode: "cover",
     marginRight: wp(3),
   },
   tabText: {
@@ -1184,11 +1217,11 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     paddingBottom: 30,
     paddingTop: hp(6), // Add padding for status bar
-    elevation: 5,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
+    // elevation: 2,
+    // shadowColor: "#000",
+    // shadowOffset: { width: 0, height: 2 },
+    // shadowOpacity: 0.25,
+    // shadowRadius: 3.84,
   },
   modalHeader: {
     flexDirection: "row",
@@ -1224,11 +1257,11 @@ const styles = StyleSheet.create({
     height: 48,
     paddingHorizontal: 10,
     marginRight: 10,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2
+    // elevation: 2,
+    // shadowColor: "#000",
+    // shadowOffset: { width: 0, height: 1 },
+    // shadowOpacity: 0.1,
+    // shadowRadius: 2
   },
   modalInput: {
     flex: 1,

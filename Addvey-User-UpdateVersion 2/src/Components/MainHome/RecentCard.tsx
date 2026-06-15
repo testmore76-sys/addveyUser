@@ -11,7 +11,7 @@ import {
   Linking,
   ScrollView,
 } from "react-native";
-import { MaterialCommunityIcons, Ionicons, Octicons } from "@expo/vector-icons";
+import { MaterialCommunityIcons, Ionicons } from "@expo/vector-icons";
 import { FontAwesome } from "@expo/vector-icons";
 import { AntDesign } from "@expo/vector-icons";
 import {
@@ -228,7 +228,10 @@ const RecentCard: React.FC = ({
             style={styles.iconCircle}
             onPress={() => shareProduct(item?.id)}
           >
-            <Octicons name="share" size={hp(1.5)} color="white" />
+            <Image
+              source={require("../../../assets/images/share-icon.png")}
+              style={styles.shareIcon}
+            />
           </TouchableOpacity>
           <TouchableOpacity style={styles.iconCircleSend} onPress={() => openMaps()}>
             <FontAwesome name="send" size={hp(1.3)} color="#6C63FF" />
@@ -252,10 +255,10 @@ const RecentCard: React.FC = ({
       {/* Footer Section */}
       <View style={styles.footerContainer}>
         <View style={styles.footerLeft}>
-          <ScrollView horizontal style={{ flex: 1 }}>
-            {/* Circular white call icon with shadow */}
-
-            {item.creator.profile.socialLinks.length > 0 ? (
+          <ScrollView horizontal style={{ flex: 1,  }}
+          showsHorizontalScrollIndicator={false}
+          >
+            {(item?.creator?.profile?.socialLinks?.length ?? 0) > 0 ? (
               <TouchableOpacity
                 style={styles.footerIconCircle}
                 onPress={() => openDialPad(item?.creator?.phone)}
@@ -268,7 +271,7 @@ const RecentCard: React.FC = ({
               </TouchableOpacity>
             ) : (
               <TouchableOpacity
-                style={[styles.chatButton, { paddingHorizontal: item.creator.profile.socialLinks.length > 0 ? wp(3) : wp(5) }]}
+                style={[styles.chatButton, { paddingHorizontal: wp(5) }]}
                 onPress={() => openDialPad(item?.creator?.phone)}
               >
                 <MaterialCommunityIcons
@@ -279,15 +282,7 @@ const RecentCard: React.FC = ({
                 <Text style={styles.chatText}>Call</Text>
               </TouchableOpacity>
             )}
-            {/* Instagram icon */}
-            {/* <TouchableOpacity style={styles.footerIcon}>
-            <Image
-              source={require("../../../assets/images/instagram.png")}
-              style={styles.instagramIcon}
-            />
-          </TouchableOpacity> */}
-            {/* <SocialIcon /> */}
-            {item.creator.profile.socialLinks?.map((link, index) => (
+            {item?.creator?.profile?.socialLinks?.map((link, index) => (
               <TouchableOpacity
                 key={index}
                 style={styles.socialIconButton}
@@ -296,23 +291,20 @@ const RecentCard: React.FC = ({
                 <SocialIcon platform={link.platform} />
               </TouchableOpacity>
             ))}
-            {item.creator.profile.socialLinks?.map((link, index) => (
-              <TouchableOpacity
-                key={index}
-                style={styles.socialIconButton}
-                onPress={() => handleSocialLinkPress(link.url)}
-              >
-                <SocialIcon platform={link.platform} />
-              </TouchableOpacity>
-            ))}
-
-
           </ScrollView>
         </View>
 
         <View style={styles.footerRight}>
           <TouchableOpacity
-            style={[styles.chatButton, { paddingHorizontal: item.creator.profile.socialLinks.length > 0 ? wp(3) : wp(5) }]}
+            style={[
+              styles.chatButton,
+              {
+                paddingHorizontal:
+                  (item?.creator?.profile?.socialLinks?.length ?? 0) > 0
+                    ? wp(3)
+                    : wp(5),
+              },
+            ]}
             onPress={() =>
               navigation.navigate("ChatMessaging", {
                 receiverId: item?.creator?.id,
@@ -454,6 +446,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginLeft: wp(2),
   },
+  shareIcon: {
+    width: hp(1.5),
+    height: hp(1.5),
+    resizeMode: "contain",
+  },
   iconCircleSend: {
     width: wp(7),
     height: wp(7),
@@ -504,7 +501,7 @@ const styles = StyleSheet.create({
   footerLeft: {
     flexDirection: "row",
     alignItems: "center",
-    width: "40%",
+    width: "50%",
   },
   footerIconCircle: {
     width: wp(7),
@@ -519,6 +516,14 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     shadowRadius: 3,
     elevation: 3,
+  },
+  socialIconButton: {
+    width: wp(7),
+    height: wp(7),
+    borderRadius: wp(4),
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: wp(1.5),
   },
   footerIcon: {
     marginRight: wp(3),

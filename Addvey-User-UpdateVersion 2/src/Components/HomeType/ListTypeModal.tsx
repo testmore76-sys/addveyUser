@@ -6,7 +6,8 @@ import {
     ScrollView,
     StyleSheet,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import CloseButton from "../Common/CloseButton";
 import {
     widthPercentageToDP as wp,
     heightPercentageToDP as hp,
@@ -19,7 +20,7 @@ interface ListTypeModalProps {
 }
 
 const ListTypeModal: React.FC<ListTypeModalProps> = ({ onClose, onSelect, selectedValues }) => {
-    // Initialize with prop or empty
+    const insets = useSafeAreaInsets();
     const [selectedOptions, setSelectedOptions] = useState<string[]>(selectedValues || []);
 
     // Sync state if prop changes
@@ -30,6 +31,9 @@ const ListTypeModal: React.FC<ListTypeModalProps> = ({ onClose, onSelect, select
     }, [selectedValues]);
 
     const options = [
+        "Relevance",
+        "Donation",
+        "Free",
         "Sell",
         "Rent",
         "Lease",
@@ -46,15 +50,16 @@ const ListTypeModal: React.FC<ListTypeModalProps> = ({ onClose, onSelect, select
         });
     };
 
+    const bottomInset = Math.max(insets.bottom, hp(3));
+
     return (
         <View style={styles.overlay}>
-            {/* Close Icon Outside Modal */}
-            <TouchableOpacity style={styles.closeIconContainer} onPress={onClose}>
-                <Ionicons name="close" size={wp("6.5%")} color="#000" />
-            </TouchableOpacity>
+            <CloseButton
+                onPress={onClose}
+                style={styles.closeIconContainer}
+            />
 
-            {/* Modal Content */}
-            <View style={styles.modalContainer}>
+            <View style={[styles.modalContainer, { paddingBottom: bottomInset + hp(2) }]}>
                 {/* Header */}
                 <View style={styles.header}>
                     <Text style={styles.headerTitle}>List type</Text>
@@ -64,7 +69,12 @@ const ListTypeModal: React.FC<ListTypeModalProps> = ({ onClose, onSelect, select
                 <View style={styles.divider} />
 
                 {/* Options */}
-                <ScrollView showsVerticalScrollIndicator={false}>
+                <ScrollView
+                    style={styles.optionsScroll}
+                    contentContainerStyle={styles.optionsContent}
+                    showsVerticalScrollIndicator={false}
+                    bounces={false}
+                >
                     {options.map((item) => {
                         const isSelected = selectedOptions.includes(item);
                         return (
@@ -90,23 +100,22 @@ const ListTypeModal: React.FC<ListTypeModalProps> = ({ onClose, onSelect, select
                             </TouchableOpacity>
                         );
                     })}
-                </ScrollView>
+                </ScrollView>   
+
+                <View style={styles.footerDivider} />
 
                 {/* Footer Buttons */}
                 <View style={styles.footer}>
                     <TouchableOpacity onPress={() => setSelectedOptions([])}>
                         <Text style={styles.clearAll}>Clear All</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={styles.applyBtn} onPress={() => {
-                        // Pass joined string or array. The interface says (type: string). 
-                        // Let's change the interface in a separate step or just join here if callers expect string.
-                        // Actually I should update the interface first.
-                        // But for now, to avoid breaking callers immediately, I will join them?
-                        // No, better to update callers.
-                        // For this tool call, I'll pass ANY to skip TS check temporarily or update call signature in same file.
-                        onSelect(selectedOptions as any);
-                        onClose()
-                    }}>
+                    <TouchableOpacity
+                        style={styles.applyBtn}
+                        onPress={() => {
+                            onSelect(selectedOptions);
+                            onClose();
+                        }}
+                    >
                         <Text style={styles.applyText}>Apply Filters</Text>
                     </TouchableOpacity>
                 </View>
@@ -124,30 +133,25 @@ const styles = StyleSheet.create({
         justifyContent: "flex-end",
     },
     closeIconContainer: {
-        // position: "absolute",
-        // top: hp("32%"),
-        // right: wp("3%"),
         alignSelf: "flex-end",
-        marginRight: 10,
-        marginBottom: 5,
+        marginRight: wp(3),
+        marginBottom: hp(1),
         zIndex: 999,
-        backgroundColor: "#fff",
-        borderRadius: wp("10%"),
-        padding: wp("2%"),
-        elevation: 5,
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.25,
-        shadowRadius: 3.5,
     },
     modalContainer: {
-        backgroundColor: "#fff",
-        borderTopLeftRadius: wp("5%"),
-        borderTopRightRadius: wp("5%"),
+        backgroundColor: "#FFFFFF",
+        borderTopLeftRadius: wp("7%"),
+        borderTopRightRadius: wp("7%"),
         paddingHorizontal: wp("5%"),
         paddingTop: hp("2%"),
-        paddingBottom: hp("3%"),
-        maxHeight: hp("80%"),
+        maxHeight: hp("85%"),
+    },
+    optionsScroll: {
+        flexGrow: 0,
+        flexShrink: 1,
+    },
+    optionsContent: {
+        paddingBottom: hp(1),
     },
     header: {
         flexDirection: "row",
@@ -156,7 +160,7 @@ const styles = StyleSheet.create({
         marginBottom: hp("1.5%"),
     },
     headerTitle: {
-        fontSize: wp("5%"),
+        fontSize: wp("4%"),
         color: "#000",
         fontFamily: 'Poppins-Medium'
     },
@@ -173,12 +177,13 @@ const styles = StyleSheet.create({
         paddingHorizontal: wp(3)
     },
     optionText: {
-        fontSize: wp("3.5%"),
+        fontSize: wp("3.3%"),
+        lineHeight: wp("5%"),
         color: "#000",
-        fontFamily: 'Poppins-Medium'
+        fontFamily: "Poppins-Medium",
     },
     optionTextSelected: {
-        fontWeight: "bold",
+        fontFamily: "Poppins-Bold",
     },
     radioCircle: {
         width: wp("4%"),
@@ -192,12 +197,18 @@ const styles = StyleSheet.create({
         borderWidth: 3,
         backgroundColor: "#fff",
     },
+    footerDivider: {
+        height: 1,
+        backgroundColor: "#E0E0E0",
+        marginHorizontal: wp("2%"),
+    },
     footer: {
         flexDirection: "row",
         justifyContent: "space-between",
         alignItems: "center",
-        marginTop: hp("2%"),
-        paddingHorizontal: wp(3)
+        paddingTop: hp("2%"),
+        paddingHorizontal: wp(3),
+        marginBottom: hp("1%"),
     },
     clearAll: {
         color: "#FF0303",
@@ -206,7 +217,7 @@ const styles = StyleSheet.create({
     },
     applyBtn: {
         backgroundColor: "#6C63FF",
-        borderRadius: wp("4%"),
+        borderRadius: wp("3.5%"),
         paddingVertical: hp("1.2%"),
         paddingHorizontal: wp("8%"),
     },

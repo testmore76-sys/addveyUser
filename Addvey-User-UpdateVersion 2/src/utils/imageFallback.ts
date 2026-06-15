@@ -1,7 +1,7 @@
 import { ImageSourcePropType } from "react-native";
 import { IMAGE_BASE_URL } from "../api/authApi/BaseUrl";
 
-export const NO_IMAGE_PLACEHOLDER = require("../../assets/images/no image.png");
+export const NO_IMAGE_PLACEHOLDER = require("../../assets/images/user.png");
 
 export const buildImageSource = (imagePath?: string | null): ImageSourcePropType => {
   const normalizedPath = String(imagePath ?? "").trim();

@@ -27,8 +27,10 @@ const buttons = [
 
 const FilterBar = ({
   hideFilterIcon = false,
+  hideCategory = false,
 }: {
   hideFilterIcon?: boolean;
+  hideCategory?: boolean;
 }) => {
   const navigation = useNavigation<any>();
   const {
@@ -123,6 +125,7 @@ const FilterBar = ({
     >
       {buttons
         .filter((b) => !(hideFilterIcon && b.id === "filter"))
+        .filter((b) => !(hideCategory && b.id === "category"))
         .map((button) => (
           <TouchableOpacity
             key={button.id}
@@ -156,11 +159,12 @@ const FilterBar = ({
             {["category", "listType", "distance", "Language"].includes(
               button.id
             ) && (
-                <Ionicons
-                  name="chevron-down"
-                  size={wp(3.5)}
-                  color={selected === button.id ? "white" : "black"}
-                  style={{ marginLeft: wp(1) }}
+                <Image
+                  source={require("../../../assets/images/chevron-down.png")}
+                  style={[
+                    styles.dropdownIcon,
+                    
+                  ]}
                 />
               )}
           </TouchableOpacity>
@@ -181,9 +185,9 @@ const styles = StyleSheet.create({
   button: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: hp(0.8),
+    paddingVertical: hp(1),
     paddingHorizontal: wp(3),
-    borderRadius: wp(5),
+    borderRadius: wp(2),
     borderWidth: 1,
     borderColor: "#E0E0E0",
     marginRight: wp(2),
@@ -194,7 +198,7 @@ const styles = StyleSheet.create({
     borderColor: "#E0E0E0",
   },
   filterButton: {
-    backgroundColor: "#E0E0E0",
+    // backgroundColor: "#E0E0E0",
     borderColor: "#E0E0E0",
   },
   buttonText: {
@@ -204,6 +208,12 @@ const styles = StyleSheet.create({
   },
   selectedButtonText: {
     color: "white",
+  },
+  dropdownIcon: {
+    width: wp(2.5),
+    height: wp(2.5),
+    marginLeft: wp(1),
+    resizeMode: "contain",
   },
 });
 

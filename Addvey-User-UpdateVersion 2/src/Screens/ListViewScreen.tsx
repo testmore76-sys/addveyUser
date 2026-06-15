@@ -303,7 +303,7 @@
 
 
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -321,8 +321,13 @@ import {
   widthPercentageToDP as wp,
   heightPercentageToDP as hp,
 } from "react-native-responsive-screen";
-import { useNavigation, useRoute } from "@react-navigation/native";
+import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import ListViewTypesScreen from "../Components/HomeType/ListViewTypes";
+import {
+  useHomeFilter,
+  DEFAULT_FILTER_STATE,
+  DEFAULT_FILTER_PARAMS,
+} from "../context/HomeFilterContext";
 import { IMAGE_BASE_URL } from "../api/authApi/BaseUrl";
 import { EndPoints } from "../services/EndPoints";
 import { getApi } from "../api/getApi/getApi";
@@ -336,48 +341,61 @@ const { width } = Dimensions.get("window");
 export default function ListViewScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute();
+  const {
+    setShowFilterModal,
+    setCurrentFilters,
+    setFilterParams,
+    setActiveFilterCount,
+  } = useHomeFilter();
 
   const { subcategory, category, parentCategory } = (route?.params || {}) as any;
+  const passedSubcategories = (route?.params as any)?.subcategories;
   const [activeId, setActiveId] = useState(subcategory);
   const [loading, setLoading] = useState(false);
   const [subcategories, setSubCategory] = useState([]);
 
-
-  const targetId = subcategory?.id || subcategory?._id;
+  const parentId =
+    parentCategory?.id ||
+    parentCategory?._id ||
+    category?.id ||
+    category?._id;
 
   useEffect(() => {
-    if (targetId) {
-      setActiveId(subcategory);
-    }
+    setActiveId(subcategory);
   }, [subcategory]);
 
-  console.log(
-    "Subcategory:", subcategory,
-    "Target ID:", targetId,
-    "Category:", category,
-    "Parent Category:", parentCategory
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        setShowFilterModal(false);
+        setCurrentFilters(DEFAULT_FILTER_STATE);
+        setFilterParams(DEFAULT_FILTER_PARAMS);
+        setActiveFilterCount(0);
+      };
+    }, [setShowFilterModal, setCurrentFilters, setFilterParams, setActiveFilterCount])
   );
 
   useEffect(() => {
-    if (targetId) {
-      fetchSubCategories();
+    if (passedSubcategories?.length > 0) {
+      return;
     }
-  }, [subcategory]);
+    setSubCategory([]);
+    if (parentId) {
+      fetchSubCategories(parentId);
+    }
+  }, [subcategory, parentId, passedSubcategories]);
 
-  const fetchSubCategories = async () => {
-    if (!targetId) return;
+  const fetchSubCategories = async (categoryId: string) => {
+    if (!categoryId) return;
     try {
       const token = await AsyncStorage.getItem("authToken");
       const res = await getApi(
-        `${EndPoints?.getSubCategories}${targetId}`,
+        `${EndPoints?.getSubCategories}${categoryId}`,
         setLoading,
         token
       );
 
-      console.log("Subcategories API Response:", res);
-
       if (res?.success) {
-        console.log("✅ Sub Categories Data:", res?.data?.data);
         setSubCategory(res?.data?.data || []);
       } else {
         console.warn("⚠️ Failed to fetch sub-categories:", res.message);
@@ -393,23 +411,21 @@ export default function ListViewScreen() {
   const getListData = () => {
     // Priority order for data source
 
-    // 1. Check for explicitly passed subcategories (new fix)
-    if (route?.params?.subcategories && route.params.subcategories.length > 0) {
-      console.log("Using passed subcategories data:", route.params.subcategories);
-      return route.params.subcategories;
+    // 1. Explicitly passed sibling subcategories (e.g. Bikes, Cars under Vehicles)
+    if (passedSubcategories?.length > 0) {
+      return passedSubcategories;
     }
 
-    if (category?.subCategories && category.subCategories.length > 0) {
-      console.log("Using category.subCategories data:", category.subCategories);
+    // 2. Fetched sibling subcategories for the parent category
+    if (subcategories?.length > 0) {
+      return subcategories;
+    }
+
+    if (category?.subCategories?.length > 0) {
       return category.subCategories;
     }
-    if (category?.subcategories && category.subcategories.length > 0) {
-      console.log("Using category.subcategories data:", category.subcategories);
+    if (category?.subcategories?.length > 0) {
       return category.subcategories;
-    }
-    if (subcategories && subcategories.length > 0) {
-      console.log("Using subcategories data:", subcategories);
-      return subcategories;
     }
     if (category && category.length > 0) {
       // Check if category is an array itself
@@ -423,6 +439,15 @@ export default function ListViewScreen() {
   };
 
   const listData = getListData();
+
+  const handleSubCategoryFromFilter = (subCategoryId: string) => {
+    const match = listData.find(
+      (item: any) => (item.id || item._id) === subCategoryId
+    );
+    if (match) {
+      setActiveId(match);
+    }
+  };
 
   const renderItem = ({ item }) => {
     console.log('Rendering item:', item?.id, item?.name || item?.title);
@@ -445,7 +470,7 @@ export default function ListViewScreen() {
           {imageUrl ? (
             <Image
               source={{ uri: imageUrl }}
-              style={[styles.image, { elevation: isActive ? 3 : 0, backgroundColor: 'white' }]}
+              style={[styles.image, { elevation: isActive ? 0 : 0, backgroundColor: 'white' }]}
               resizeMode="cover"
               onError={(e) => console.log("Image load error:", e.nativeEvent.error)}
             />
@@ -524,11 +549,16 @@ export default function ListViewScreen() {
 
         {/* Sticky Filter Bar */}
         <View style={{ backgroundColor: '#fff', paddingBottom: 5 }}>
-          <FilterBar />
+          <FilterBar hideCategory />
         </View>
 
         {/* Main Content */}
-        <ListViewTypesScreen subCategory={activeId} />
+        <ListViewTypesScreen
+          subCategory={activeId}
+          parentCategory={parentCategory}
+          siblingSubcategories={listData}
+          onSubCategoryChange={handleSubCategoryFromFilter}
+        />
       </ScrollView>
     </SafeAreaView>
   );
@@ -598,7 +628,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderBottomWidth: 1.5,
     borderColor: '#D9D9D9',
-    paddingBottom: hp(1),
+    paddingBottom: hp(-4),
   },
   listContent: {
     paddingRight: 20
@@ -610,8 +640,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
     position: "relative",
     paddingHorizontal: 10,
-    width: wp("25%"),
-    marginBottom: -2,
+    width: wp("24%"),
+    marginBottom: -2.5,
     zIndex: 9999
 
   },
@@ -620,7 +650,7 @@ const styles = StyleSheet.create({
     elevation: 3,
     borderTopLeftRadius: 30,
     borderTopRightRadius: 30,
-    borderWidth: 2,
+    borderWidth: 1.4,
     borderColor: "#eee",
   },
   imageWrapper: {
@@ -628,7 +658,7 @@ const styles = StyleSheet.create({
     height: wp("17%"),
     alignItems: "center",
     justifyContent: "center",
-    overflow: "hidden",
+    // overflow: "hidden",
   },
   image: {
     width: "85%",

@@ -4,9 +4,9 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  FlatList,
   Image,
   ScrollView,
+  DeviceEventEmitter,
 } from "react-native";
 import {
   widthPercentageToDP as wp,
@@ -24,69 +24,89 @@ import {
 import { EndPoints } from "../../services/EndPoints";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { buildImageSource } from "../../utils/imageFallback";
+import { VIEW_HISTORY_UPDATED } from "../../utils/viewHistoryEvents";
 
-const RecentViewedScreen: React.FC = () => {
+type RecentViewedProps = {
+  refreshKey?: number;
+};
+
+const normalizeId = (id: unknown) =>
+  id === null || id === undefined ? "" : String(id);
+
+const getTabDisplayLabel = (count: number, label: string) => {
+  const trimmed = label.trim();
+  const countPrefix = `${count} `;
+
+  if (trimmed.startsWith(countPrefix) || trimmed === String(count)) {
+    return trimmed;
+  }
+
+  if (count > 0 && new RegExp(`^${count}\\b`).test(trimmed)) {
+    return trimmed;
+  }
+
+  return `${count} ${trimmed}`;
+};
+
+const RecentViewedScreen: React.FC<RecentViewedProps> = ({ refreshKey = 0 }) => {
   const navigation = useNavigation<any>();
   const [activeTab, setActiveTab] = useState("");
-  const [data, setData] = useState([]);
-  const [filteredData, setFilteredData] = useState([]);
+  const [data, setData] = useState<any[]>([]);
+  const [filteredData, setFilteredData] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  const [tabs, setTabs] = useState([]);
+  const [tabs, setTabs] = useState<any[]>([]);
+  const [hasFetched, setHasFetched] = useState(false);
 
-  useEffect(() => {
-    fetchRecentViews();
+  const applyTabFilter = useCallback((products: any[], tabId: string) => {
+    if (!tabId) {
+      setFilteredData(products);
+      return;
+    }
+
+    const filtered = products.filter(
+      (item) => normalizeId(item.superSubCategoryId) === normalizeId(tabId)
+    );
+    setFilteredData(filtered.length > 0 ? filtered : products);
   }, []);
 
-  // Fetch recent views and generate tabs
-  const fetchRecentViews = async () => {
-    const token = await AsyncStorage.getItem("authToken");
-    const response = await getApi(EndPoints.getViewHistory, setLoading, token, true);
+  const generateTabs = useCallback((products: any[]) => {
+    if (!products?.length) {
+      setTabs([]);
+      setActiveTab("");
+      setFilteredData([]);
+      return [];
+    }
 
-    const dataArray = response?.data?.data || [];
-
-    // Format the data
-    const formatted = dataArray.map((item) => ({
-      ...(item.product || item),
-      id: item.product?.id || item.id,
-      superSubCategoryId: item.superSubCategoryId,
-      superSubCategoryName: item.product?.supersubcategory?.name,
-      image: item.product?.supersubcategory?.image,
-      parentCategoryName: item.product?.supersubcategory?.parent?.name,
-    }));
-
-    console.log(formatted, "Formatted data");
-    setData(formatted);
-    setFilteredData(formatted);
-
-    // Generate tabs from the data
-    generateTabs(formatted);
-  };
-
-  // Generate tabs dynamically from the data
-  const generateTabs = (products) => {
-    if (!products || !Array.isArray(products)) return;
-
-    // Count products by superSubCategory
-    const categoryCounts = {};
+    const categoryCounts: Record<
+      string,
+      { id: string; name: string; count: number; image?: string }
+    > = {};
 
     products.forEach((item) => {
-      const categoryId = item.superSubCategoryId;
-      const categoryName = item.superSubCategoryName || "Unknown";
-      const image = item.image;
+      const categoryId = normalizeId(
+        item.superSubCategoryId || item.product?.supersubcategory?.id
+      );
+      if (!categoryId) return;
+
+      const categoryName =
+        item.superSubCategoryName ||
+        item.product?.supersubcategory?.name ||
+        "Unknown";
+      const image = item.image || item.product?.supersubcategory?.image;
+
       if (categoryCounts[categoryId]) {
-        categoryCounts[categoryId].count++;
+        categoryCounts[categoryId].count += 1;
       } else {
         categoryCounts[categoryId] = {
           id: categoryId,
           name: categoryName,
           count: 1,
-          image: image,
+          image,
         };
       }
     });
 
-    // Convert to array and sort by count (descending)
-    const generatedTabs = Object.values(categoryCounts)
+    return Object.values(categoryCounts)
       .sort((a, b) => b.count - a.count)
       .map((category) => ({
         id: category.id,
@@ -94,15 +114,66 @@ const RecentViewedScreen: React.FC = () => {
         count: category.count,
         image: category.image,
       }));
+  }, []);
 
-    console.log("Generated tabs:", generatedTabs);
+  const fetchRecentViews = useCallback(async () => {
+    const token = await AsyncStorage.getItem("authToken");
+    if (!token) {
+      setHasFetched(true);
+      return;
+    }
+
+    const response = await getApi(
+      EndPoints.getViewHistory,
+      setLoading,
+      token,
+      true
+    );
+
+    const dataArray = response?.data?.data || [];
+
+    const formatted = dataArray.map((item: any) => ({
+      ...(item.product || item),
+      id: item.product?.id || item.id,
+      superSubCategoryId: normalizeId(
+        item.superSubCategoryId || item.product?.supersubcategory?.id
+      ),
+      superSubCategoryName: item.product?.supersubcategory?.name,
+      image: item.product?.supersubcategory?.image,
+      parentCategoryName: item.product?.supersubcategory?.parent?.name,
+    }));
+
+    setData(formatted);
+
+    const generatedTabs = generateTabs(formatted);
     setTabs(generatedTabs);
 
-    // Set first tab as active if tabs exist
-    if (generatedTabs.length > 0 && !activeTab) {
-      setActiveTab(generatedTabs[0].id);
-    }
-  };
+    // Select the most recently viewed category (API returns newest first).
+    const latestCategoryId =
+      formatted[0]?.superSubCategoryId || generatedTabs[0]?.id || "";
+    setActiveTab(latestCategoryId);
+    applyTabFilter(formatted, latestCategoryId);
+    setHasFetched(true);
+  }, [applyTabFilter, generateTabs]);
+
+  useEffect(() => {
+    fetchRecentViews();
+  }, [refreshKey, fetchRecentViews]);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const subscription = DeviceEventEmitter.addListener(
+      VIEW_HISTORY_UPDATED,
+      () => {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(fetchRecentViews, 400);
+      }
+    );
+    return () => {
+      if (timer) clearTimeout(timer);
+      subscription.remove();
+    };
+  }, [fetchRecentViews]);
 
   // Get appropriate icon based on category name
   // const getCategoryIcon = (categoryName) => {
@@ -122,19 +193,11 @@ const RecentViewedScreen: React.FC = () => {
   //     return iconMap[categoryName] || require("../../../assets/images/default.png");
   // };
 
-  // Filter data when tab changes
   useEffect(() => {
-    if (activeTab && data.length > 0) {
-      if (activeTab === "all") {
-        setFilteredData(data);
-      } else {
-        const filtered = data.filter(
-          (item) => item.superSubCategoryId === activeTab
-        );
-        setFilteredData(filtered);
-      }
+    if (data.length > 0 && activeTab) {
+      applyTabFilter(data, activeTab);
     }
-  }, [activeTab, data]);
+  }, [activeTab, data, applyTabFilter]);
 
   // Add "All" tab to show all products
   const allTabs = [
@@ -199,7 +262,7 @@ const RecentViewedScreen: React.FC = () => {
     }
   };
 
-  if (!loading && data.length === 0) {
+  if (hasFetched && !loading && data.length === 0) {
     return null;
   }
 
@@ -215,9 +278,9 @@ const RecentViewedScreen: React.FC = () => {
           <Text style={styles.viewAllText}>View all</Text>
           <Feather
             name="arrow-right"
-            size={11}
+            size={13}
             color="#6C63FF"
-            style={{ marginLeft: wp(0.5) }}
+            style={{ marginLeft: wp(1.5) }}
           />
         </TouchableOpacity>
       </View>
@@ -226,66 +289,73 @@ const RecentViewedScreen: React.FC = () => {
       {allTabs.length > 0 && (
         <ScrollView
           horizontal
+          nestedScrollEnabled
           showsHorizontalScrollIndicator={false}
           style={styles.tabsScrollContainer}
+          contentContainerStyle={[
+            styles.tabsMainContainer,
+            allTabs.length <= 4 && styles.tabsMainContainerSpread,
+          ]}
         >
-          <View style={styles.tabsMainContainer}>
-            {allTabs.map((tab) => (
-              <TouchableOpacity
-                activeOpacity={1}
-                key={tab.id}
-                style={styles.tabWrapper}
-                onPress={() => setActiveTab(tab.id)}
-              >
-                <View style={styles.tabInner}>
-                  <Image
-                    source={buildImageSource(tab?.image)}
-                    style={styles.tabIcon}
-                  />
-                  <Text
-                    style={[
-                      styles.tabText,
-                      activeTab === tab.id && styles.activeText,
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {tab.count} {tab.label}
-                  </Text>
-                </View>
+          {allTabs.map((tab) => (
+            <TouchableOpacity
+              activeOpacity={1}
+              key={String(tab.id)}
+              style={[
+                styles.tabWrapper,
+                allTabs.length <= 4 && styles.tabWrapperSpread,
+              ]}
+              onPress={() => setActiveTab(tab.id)}
+            >
+              <View style={styles.tabInner}>
+                <Image
+                  source={buildImageSource(tab?.image)}
+                  style={styles.tabIcon}
+                />
+                <Text
+                  style={[
+                    styles.tabText,
+                    activeTab === tab.id && styles.activeText,
+                  ]}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                >
+                  {getTabDisplayLabel(tab.count, tab.label)}
+                </Text>
+              </View>
 
-                {activeTab === tab.id && (
-                  <View style={styles.activeIndicator} />
-                )}
-              </TouchableOpacity>
-            ))}
-          </View>
+              {activeTab === tab.id && (
+                <View style={styles.activeIndicator} />
+              )}
+            </TouchableOpacity>
+          ))}
         </ScrollView>
       )}
 
       {/* Cards Section */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ marginTop: hp(2), paddingBottom: 5 }}
-      >
-        {filteredData && filteredData.length > 0 ? (
-          filteredData.map((item) => (
+      {filteredData && filteredData.length > 0 ? (
+        <ScrollView
+          horizontal
+          nestedScrollEnabled
+          showsHorizontalScrollIndicator={false}
+          style={styles.cardsScrollContainer}
+          contentContainerStyle={styles.cardsScrollContent}
+        >
+          {filteredData.map((item) => (
             <RecentCard
-              key={item.id}
+              key={String(item.id)}
               item={item}
               onFavoritePress={handleFavoritePress}
             />
-          ))
-        ) : (
-          <View style={styles.noDataContainer}>
-            <Text style={styles.noDataText}>
-              {data.length > 0
-                ? "No items in this category"
-                : "No  items"}
-            </Text>
-          </View>
-        )}
-      </ScrollView>
+          ))}
+        </ScrollView>
+      ) : (
+        <View style={styles.noDataContainer}>
+          <Text style={styles.noDataText}>
+            {data.length > 0 ? "No items in this category" : "No items"}
+          </Text>
+        </View>
+      )}
     </View>
   );
 };
@@ -294,7 +364,6 @@ export default RecentViewedScreen;
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
     backgroundColor: "#fff",
     paddingHorizontal: wp(4),
     paddingVertical: hp(1),
@@ -304,9 +373,10 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: hp(3),
+    paddingTop: hp(1),
   },
   headerTitle: {
-    fontSize: wp(4),
+    fontSize: wp(4.5),
     color: "#000",
     fontFamily: "Poppins-Medium",
   },
@@ -315,57 +385,80 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   viewAllText: {
-    fontSize: wp(2.8),
+    fontSize: wp(3),
     color: "#6C63FF",
     fontFamily: "Poppins-Bold",
     marginTop: hp(0.2),
   },
   tabsScrollContainer: {
-    maxHeight: hp(12),
     borderBottomWidth: 1,
-    borderBottomColor: "#D9D9D9DE",
-    flex: 1,
+    borderBottomColor: "#D9D9D9",
+    height: hp(12),
+    flexGrow: 0,
   },
   tabsMainContainer: {
     flexDirection: "row",
-    alignItems: "center",
-    // borderBottomWidth: 1,
-    // borderBottomColor: "#D9D9D9DE",
-    paddingRight: wp(4),
+    alignItems: "flex-end",
+    paddingRight: wp(2),
+    minHeight: hp(12),
+  },
+  tabsMainContainerSpread: {
+    flexGrow: 1,
+    justifyContent: "space-between",
+    width: "100%",
+    paddingRight: 0,
+  },
+  cardsScrollContainer: {
+    marginTop: hp(2),
+    flexGrow: 0,
+  },
+  cardsScrollContent: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    paddingBottom: 5,
+    paddingRight: wp(2),
   },
   tabWrapper: {
     alignItems: "center",
-    width: wp(22),
+    minWidth: wp(22),
     position: "relative",
-    paddingBottom: hp(1.2),
-    marginRight: wp(2),
+    paddingBottom: hp(1),
+    marginRight: wp(3),
+  },
+  tabWrapperSpread: {
+    flex: 1,
+    minWidth: 0,
+    marginRight: 0,
   },
   tabInner: {
     alignItems: "center",
     justifyContent: "center",
     width: "100%",
+    paddingHorizontal: wp(1),
   },
   tabIcon: {
-    width: wp(9),
-    height: wp(9),
+    width: wp(10),
+    height: wp(10),
     resizeMode: "contain",
+    marginBottom: hp(0.4),
   },
   tabText: {
-    fontSize: wp(2.3),
+    fontSize: wp(2.6),
     color: "#888",
     textAlign: "center",
-    fontFamily: "Poppins-Medium",
-    paddingTop: hp(0.5),
-    flexWrap: "nowrap",
+    fontFamily: "Poppins-Regular",
+    width: "100%",
   },
   activeText: {
     color: "#000",
+    fontFamily: "Poppins-Bold",
     fontWeight: "700",
   },
   activeIndicator: {
     position: "absolute",
-    bottom: -2,
-    width: "100%",
+    bottom: -1,
+    alignSelf: "center",
+    width: "90%",
     height: 4,
     backgroundColor: "#6C63FF",
     borderTopLeftRadius: wp(2),

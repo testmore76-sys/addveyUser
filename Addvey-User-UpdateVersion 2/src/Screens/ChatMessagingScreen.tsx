@@ -283,6 +283,7 @@ const styles = StyleSheet.create({
     paddingVertical: hp(1.5),
     borderRadius: wp(4),
     marginTop: hp(2),
+    marginBottom: hp(2),
   },
 
   modalButtonText: {

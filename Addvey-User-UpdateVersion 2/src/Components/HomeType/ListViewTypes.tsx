@@ -20,7 +20,17 @@ import { useNavigation } from "@react-navigation/native";
 import { EndPoints } from "../../services/EndPoints";
 import { shareProduct } from "../CommonFunction";
 
-export default function ListViewTypesScreen({ subCategory }) {
+export default function ListViewTypesScreen({
+  subCategory,
+  parentCategory,
+  siblingSubcategories = [],
+  onSubCategoryChange,
+}: {
+  subCategory: any;
+  parentCategory?: { id?: string; name?: string };
+  siblingSubcategories?: any[];
+  onSubCategoryChange?: (subCategoryId: string) => void;
+}) {
     const navigation = useNavigation<any>();
     const [count, setCount] = useState(0)
     // console.log(subCategory?.id)
@@ -90,7 +100,21 @@ export default function ListViewTypesScreen({ subCategory }) {
                     </TouchableOpacity>
                 </ScrollView>
             </View> */}
-            <AddCardPreview type={'list'} EndpointUrl={EndPoints.getProduct + `?superSubCategory=${subCategory?.id || subCategory?._id}`} hidePostCount={true} setCount={setCount} hideFilter={true} />
+            <AddCardPreview
+              type="list"
+              EndpointUrl={
+                EndPoints.getProduct +
+                `?superSubCategory=${subCategory?.id || subCategory?._id}`
+              }
+              hidePostCount={true}
+              setCount={setCount}
+              hideFilter={true}
+              parentCategory={parentCategory}
+              subCategory={subCategory}
+              siblingSubcategories={siblingSubcategories}
+              onSubCategoryChange={onSubCategoryChange}
+              enableFilterModal={true}
+            />
         </SafeAreaView>
     );
 }

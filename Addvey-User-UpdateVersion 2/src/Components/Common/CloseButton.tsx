@@ -23,14 +23,14 @@ const CloseButton: React.FC<CloseButtonProps> = ({
   color = "#000",
   size,
 }) => {
-  const iconSize = size ?? wp(6);
+  const iconSize = size ?? wp(5);
 
   if (variant === "plain") {
     return (
       <TouchableOpacity
         onPress={onPress}
         style={style}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        hitSlop={{ top: 12, bottom: 11, left: 11, right: 12 }}
       >
         <Ionicons name="close" size={iconSize} color={color} />
       </TouchableOpacity>

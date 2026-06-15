@@ -278,7 +278,7 @@ export const styles = StyleSheet.create({
   },
   sellTag: {
     position: "absolute",
-    bottom: 0,
+    bottom: -2,
     left: 0,
     paddingHorizontal: wp(3),
     minHeight: hp(2.8),
@@ -360,6 +360,11 @@ export const styles = StyleSheet.create({
     color: "white",
     marginLeft: wp(0.5),
   },
+  shareIcon: {
+    width: hp(1.6),
+    height: hp(1.6),
+    resizeMode: "contain",
+  },
   sliderDots: {
     position: "absolute",
     bottom: hp(1),
@@ -376,6 +381,7 @@ export const styles = StyleSheet.create({
     marginHorizontal: 3,
   },
   activeDot: {
+    width: wp(5),
     backgroundColor: "#6A5AE0",
   },
   cardContent: {

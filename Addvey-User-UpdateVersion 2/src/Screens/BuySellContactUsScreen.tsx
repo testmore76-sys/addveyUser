@@ -93,6 +93,7 @@ const BuySellContactUsScreen: React.FC = () => {
                 showsVerticalScrollIndicator={false}
             >
                 {/* Search Input */}
+                <View style={{ backgroundColor: "#fff", padding: wp("4%"), borderRadius: wp(2), marginBottom: hp("1%") }}>
                 <View style={styles.searchBox}>
                     <Ionicons name="search-outline" size={hp("2%")} color="#999" />
                     <TextInput
@@ -101,11 +102,14 @@ const BuySellContactUsScreen: React.FC = () => {
                         style={styles.searchInput}
                     />
                 </View>
-
-                {/* New Section (3 rows) */}
                 <Text style={styles.sectionTitle}>How can we help you with this?</Text>
+
+                </View>
+                
+                
                 {/* <View style={styles.linkList}> */}
                     {/* {helpData?.map((item)=> */}
+                    <View style={{ backgroundColor: "#fff", padding: wp("4%"), borderRadius: wp(2), marginBottom: hp("1%") }}>
                     <TouchableOpacity style={styles.linkRow}
                      onPress={() =>   navigation.navigate('OtherIssue')}
                      >
@@ -122,9 +126,13 @@ const BuySellContactUsScreen: React.FC = () => {
                         <Text style={styles.linkText}>Contacted ADs</Text>
                         <Ionicons name="chevron-forward" size={hp("1.8%")} color="#000" />
                     </TouchableOpacity>
+
+                    </View>
+                    
                 {/* </View> */}
 
                 {/* FAQ Section */}
+                <View style={{ backgroundColor: "#fff", padding: wp("4%"), borderRadius: wp(2), marginBottom: hp("1%") }}>
                 <Text style={styles.faqTitle}>Frequently asked questions (FAQ’s) ?</Text>
                 {data?.map((faq, index) => (
                     <View key={index} style={styles.faqItem}>
@@ -144,8 +152,13 @@ const BuySellContactUsScreen: React.FC = () => {
                         )}
                     </View>
                 ))}
+                </View>
+                
 
                 {/* Need Help */}
+                <View style={{ backgroundColor: "#fff", padding: wp("2%"), borderRadius: wp(2), marginBottom: hp("1%") }}>
+                
+
                 <Text style={styles.needHelp}>Need more help ?</Text>
                 <View style={styles.helpButtons}>
                     <TouchableOpacity style={styles.chatButton} onPress={() => navigation.navigate('BuySellContactUsDetail')}>
@@ -160,6 +173,7 @@ const BuySellContactUsScreen: React.FC = () => {
                         <Text style={styles.talkText}>Talk to us</Text>
                     </TouchableOpacity>
                 </View>
+                </View>
             </ScrollView>
         </View>
     );
@@ -170,7 +184,7 @@ export default BuySellContactUsScreen;
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: "#fff",
+        backgroundColor: "#",
     },
     topBar: {
         flexDirection: "row",
@@ -196,7 +210,7 @@ const styles = StyleSheet.create({
     },
     scrollContent: {
         marginTop: hp("7%"),
-        paddingHorizontal: wp("4%"),
+        // paddingHorizontal: wp("4%"),
     },
     searchBox: {
         flexDirection: "row",
@@ -215,7 +229,7 @@ const styles = StyleSheet.create({
         color: "#000",
     },
     sectionTitle: {
-        fontSize: hp("2%"),
+        fontSize: hp("1.5%"),
         marginBottom: hp("2%"),
         color: "#000",
         marginTop: hp(1),
@@ -236,7 +250,7 @@ const styles = StyleSheet.create({
         fontFamily: "Poppins-Regular",
     },
     faqTitle: {
-        fontSize: hp("2%"),
+        fontSize: hp("1.6%"),
         fontWeight: "600",
         marginBottom: hp("1%"),
         color: "#000",
@@ -258,16 +272,16 @@ const styles = StyleSheet.create({
         marginRight: wp("2%"),
     },
     faqAnswer: {
-        fontSize: hp("1.5%"),
+        fontSize: hp("1.2%"),
         color: "#555",
         marginTop: hp("1%"),
     },
     needHelp: {
-        fontSize: hp("2%"),
+        fontSize: hp("1.5%"),
         fontWeight: "600",
         marginVertical: hp("2%"),
         color: "#000",
-        marginTop: hp(8),
+        marginTop: hp(2),
         fontFamily: 'Poppins-Medium'
     },
     helpButtons: {

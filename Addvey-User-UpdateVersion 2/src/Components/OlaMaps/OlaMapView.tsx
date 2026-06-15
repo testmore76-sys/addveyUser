@@ -47,6 +47,13 @@ export interface MapViewProps {
         longitudeDelta: number;
     };
     showsUserLocation?: boolean;
+    userLocation?: {
+        latitude: number;
+        longitude: number;
+        title?: string;
+        address?: string;
+    };
+    mapPadding?: { top?: number; bottom?: number; left?: number; right?: number };
     showsMyLocationButton?: boolean;
     showsCompass?: boolean;
     toolbarEnabled?: boolean;
@@ -82,8 +89,11 @@ export const OlaMapView = forwardRef<MapViewRef, MapViewProps>((props, ref) => {
         initialRegion,
         region,
         showsUserLocation = false,
+        userLocation,
+        mapPadding,
         onMapReady,
         onPress,
+        onRegionChangeComplete,
         children,
     } = props;
 
@@ -182,6 +192,18 @@ export const OlaMapView = forwardRef<MapViewRef, MapViewProps>((props, ref) => {
         }
     }, []);
 
+    const handleRegionChange = useCallback(
+        (event: { lat: number; lng: number; zoom: number }) => {
+            onRegionChangeComplete?.({
+                latitude: event.lat,
+                longitude: event.lng,
+                latitudeDelta: region?.latitudeDelta || initialRegion?.latitudeDelta || 0.01,
+                longitudeDelta: region?.longitudeDelta || initialRegion?.longitudeDelta || 0.01,
+            });
+        },
+        [onRegionChangeComplete, region, initialRegion]
+    );
+
     return (
         <View style={[styles.container, style]}>
             <OlaMapWebView
@@ -191,9 +213,21 @@ export const OlaMapView = forwardRef<MapViewRef, MapViewProps>((props, ref) => {
                 region={region}
                 markers={markers}
                 showsUserLocation={showsUserLocation}
+                userLocation={
+                    userLocation
+                        ? {
+                            lat: userLocation.latitude,
+                            lng: userLocation.longitude,
+                            title: userLocation.title || userLocation.address,
+                            address: userLocation.address || userLocation.title,
+                        }
+                        : undefined
+                }
+                mapPadding={mapPadding}
                 onMapReady={onMapReady}
                 onMapPress={handleMapPress}
                 onMarkerPress={handleMarkerPress}
+                onRegionChange={handleRegionChange}
             />
         </View>
     );

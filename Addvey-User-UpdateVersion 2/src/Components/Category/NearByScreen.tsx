@@ -40,7 +40,7 @@ const getIcon = (category: string) => {
   }
 };
 
-const NearByScreen = ({ route }) => {
+const NearByScreen = ({ route, embedded = false, onContentLayout }) => {
   const navigation = useNavigation();
   const { lat, lng } = route?.params || {};
 
@@ -155,6 +155,12 @@ const NearByScreen = ({ route }) => {
     fetchNearby(activeTab);
   }, [activeTab]);
 
+  useEffect(() => {
+    if (embedded && !loading) {
+      onContentLayout?.();
+    }
+  }, [embedded, loading, places.length, onContentLayout]);
+
   const renderItem = ({ item }) => (
     <View style={styles.row}>
       <View style={styles.left}>
@@ -165,8 +171,8 @@ const NearByScreen = ({ route }) => {
     </View>
   );
 
-  return (
-    <ScrollView style={styles.container}>
+  const content = (
+    <>
       <Text style={styles.heading}>What's nearby?</Text>
 
       {/* Tabs */}
@@ -199,6 +205,12 @@ const NearByScreen = ({ route }) => {
           color="black"
           style={{ marginTop: 20 }}
         />
+      ) : embedded ? (
+        <View style={{ marginTop: hp("2%") }}>
+          {places.map((item) => (
+            <View key={item.id}>{renderItem({ item })}</View>
+          ))}
+        </View>
       ) : (
         <FlatList
           data={places}
@@ -216,6 +228,20 @@ const NearByScreen = ({ route }) => {
         <Text style={styles.mapBtnText}>View on Map</Text>
         <Ionicons name="map-outline" size={18} color="black" />
       </TouchableOpacity>
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <View style={styles.containerEmbedded} onLayout={onContentLayout}>
+        {content}
+      </View>
+    );
+  }
+
+  return (
+    <ScrollView style={styles.container}>
+      {content}
     </ScrollView>
   );
 };
@@ -226,8 +252,13 @@ export default NearByScreen;
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingHorizontal: wp("5%"),
+    paddingHorizontal: wp("2%"),
     paddingTop: hp("3%"),
+    backgroundColor: "#fff",
+  },
+  containerEmbedded: {
+    paddingHorizontal: wp("2%"),
+    paddingTop: hp("1%"),
     backgroundColor: "#fff",
   },
   heading: {

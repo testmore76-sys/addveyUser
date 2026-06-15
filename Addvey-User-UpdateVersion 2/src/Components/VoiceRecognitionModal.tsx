@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
     View,
     Text,
@@ -7,6 +7,7 @@ import {
     TouchableOpacity,
     SafeAreaView,
     Animated,
+    Easing,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { widthPercentageToDP as wp, heightPercentageToDP as hp } from "react-native-responsive-screen";
@@ -17,6 +18,9 @@ interface VoiceRecognitionModalProps {
     onClose: () => void;
     onResult: (text: string) => void;
 }
+
+const MIC_SIZE = wp("19%");
+const PULSE_SIZE = wp("42%");
 
 const VoiceRecognitionModal: React.FC<VoiceRecognitionModalProps> = ({
     visible,
@@ -32,90 +36,150 @@ const VoiceRecognitionModal: React.FC<VoiceRecognitionModalProps> = ({
         errorCode,
         startRecognizing,
         stopRecognizing,
+        cancelRecognizing,
         resetResults,
     } = useVoiceRecognition();
 
-    const [displayState, setDisplayState] = useState<"listening" | "processing" | "error">("listening");
+    const [displayState, setDisplayState] = useState<"listening" | "error">("listening");
     const [hasSubmittedResult, setHasSubmittedResult] = useState(false);
-    const scaleAnim = React.useRef(new Animated.Value(1)).current;
-    const pulseLoopRef = React.useRef<Animated.CompositeAnimation | null>(null);
-    const startPulse = () => {
+    const [lastErrorMessage, setLastErrorMessage] = useState<string | null>(null);
+    const hasSubmittedResultRef = useRef(false);
+    const pulseScale = useRef(new Animated.Value(1)).current;
+    const pulseOpacity = useRef(new Animated.Value(0.28)).current;
+    const pulseLoopRef = useRef<Animated.CompositeAnimation | null>(null);
+
+    const stopPulse = useCallback(() => {
+        pulseLoopRef.current?.stop();
+        pulseScale.setValue(1);
+        pulseOpacity.setValue(0.28);
+    }, [pulseOpacity, pulseScale]);
+
+    const startPulse = useCallback(() => {
         pulseLoopRef.current?.stop();
         pulseLoopRef.current = Animated.loop(
-            Animated.sequence([
-                Animated.timing(scaleAnim, {
-                    toValue: 1.2,
-                    duration: 1000,
-                    useNativeDriver: true,
-                }),
-                Animated.timing(scaleAnim, {
-                    toValue: 1,
-                    duration: 1000,
-                    useNativeDriver: true,
-                }),
+            Animated.parallel([
+                Animated.sequence([
+                    Animated.timing(pulseScale, {
+                        toValue: 1.18,
+                        duration: 1200,
+                        easing: Easing.inOut(Easing.ease),
+                        useNativeDriver: true,
+                    }),
+                    Animated.timing(pulseScale, {
+                        toValue: 1,
+                        duration: 1200,
+                        easing: Easing.inOut(Easing.ease),
+                        useNativeDriver: true,
+                    }),
+                ]),
+                Animated.sequence([
+                    Animated.timing(pulseOpacity, {
+                        toValue: 0.14,
+                        duration: 1200,
+                        easing: Easing.inOut(Easing.ease),
+                        useNativeDriver: true,
+                    }),
+                    Animated.timing(pulseOpacity, {
+                        toValue: 0.28,
+                        duration: 1200,
+                        easing: Easing.inOut(Easing.ease),
+                        useNativeDriver: true,
+                    }),
+                ]),
             ])
         );
         pulseLoopRef.current.start();
-    };
+    }, [pulseOpacity, pulseScale]);
 
-    // Auto-start when modal opens
     useEffect(() => {
+        let startTimer: ReturnType<typeof setTimeout> | null = null;
+
         if (visible) {
             setDisplayState("listening");
             setHasSubmittedResult(false);
+            hasSubmittedResultRef.current = false;
+            setLastErrorMessage(null);
             resetResults();
-            void startRecognizing();
+            startPulse();
+            startTimer = setTimeout(() => {
+                void startRecognizing();
+            }, 500);
         } else {
-            void stopRecognizing();
-            pulseLoopRef.current?.stop();
-            scaleAnim.setValue(1);
+            void cancelRecognizing();
+            stopPulse();
         }
-    }, [visible, resetResults, startRecognizing, stopRecognizing, scaleAnim]);
 
-    // Pulse animation for mic while actively listening
+        return () => {
+            if (startTimer) clearTimeout(startTimer);
+        };
+    }, [visible, resetResults, startRecognizing, cancelRecognizing, startPulse, stopPulse]);
+
     useEffect(() => {
         if (!visible) return;
-
-        if (displayState === "listening" && isListening) {
-            startPulse();
+        if (displayState === "error") {
+            stopPulse();
         } else {
-            pulseLoopRef.current?.stop();
-            scaleAnim.setValue(1);
+            startPulse();
         }
-    }, [visible, displayState, isListening, scaleAnim]);
+    }, [visible, displayState, startPulse, stopPulse]);
 
-    // Handle results/errors
+    const submitAndGoBack = useCallback(
+        (transcript: string) => {
+            const text = String(transcript || "").trim();
+            if (!text || hasSubmittedResultRef.current) return;
+
+            hasSubmittedResultRef.current = true;
+            setHasSubmittedResult(true);
+            void stopRecognizing();
+            onClose();
+            onResult(text);
+        },
+        [onClose, onResult, stopRecognizing]
+    );
+
     useEffect(() => {
+        if (!visible || hasSubmittedResultRef.current) return;
+        const finalText = String(results?.[0] || "").trim();
+        if (finalText) {
+            submitAndGoBack(finalText);
+        }
+    }, [results, visible, submitAndGoBack]);
 
+    useEffect(() => {
+        if (!visible || hasSubmittedResultRef.current) return;
+        const partialText = String(partialResults?.[0] || "").trim();
+        if (!partialText) return;
+
+        const timer = setTimeout(() => {
+            if (hasSubmittedResultRef.current) return;
+            const finalText = String(results?.[0] || "").trim();
+            const latestPartial = String(partialResults?.[0] || "").trim();
+            submitAndGoBack(finalText || latestPartial);
+        }, 300);
+
+        return () => clearTimeout(timer);
+    }, [partialResults, results, visible, submitAndGoBack]);
+
+    useEffect(() => {
         const finalText = String(results?.[0] || "").trim();
         const partialText = String(partialResults?.[0] || "").trim();
-        const transcript = finalText || partialText;
-        const hasTranscript = transcript.length > 0;
-        const shouldSubmit =
-            !hasSubmittedResult &&
-            hasTranscript &&
-            (results.length > 0 || !isListening || Boolean(error));
+        const hasTranscript = finalText.length > 0 || partialText.length > 0;
 
-        if (shouldSubmit) {
-            setHasSubmittedResult(true);
-            setDisplayState("processing");
-            const timer = setTimeout(() => {
-                onResult(transcript);
-                onClose();
-            }, 500);
-            return () => clearTimeout(timer);
-        }
         if (error && !hasTranscript) {
             setDisplayState("error");
+            setLastErrorMessage(error);
         }
-    }, [results, partialResults, isListening, error, hasSubmittedResult, onResult, onClose]);
-
+    }, [results, partialResults, error]);
 
     const handleRetry = () => {
         setDisplayState("listening");
         setHasSubmittedResult(false);
+        hasSubmittedResultRef.current = false;
+        setLastErrorMessage(null);
         resetResults();
-        void startRecognizing();
+        setTimeout(() => {
+            void startRecognizing();
+        }, 200);
     };
 
     const handleMicPress = () => {
@@ -131,20 +195,19 @@ const VoiceRecognitionModal: React.FC<VoiceRecognitionModalProps> = ({
 
         setDisplayState("listening");
         setHasSubmittedResult(false);
+        hasSubmittedResultRef.current = false;
         resetResults();
         void startRecognizing();
     };
 
-    const getStatusText = () => {
-        if (displayState === "error") return error || "Don't get that";
-        if (displayState === "processing") return String(results?.[0] || partialResults?.[0] || "Processing...");
-        if (isStarting) return "Starting microphone...";
-        if (isListening && partialResults?.[0]) return partialResults[0];
-        if (isListening) return "Listening...";
+    const getHeaderTitle = () => {
+        if (displayState === "error") {
+            return lastErrorMessage || error || "Don't get that";
+        }
         return "Speak now";
-    }
+    };
 
-    const getSubText = () => {
+    const getHintText = () => {
         if (displayState === "error") {
             if (errorCode === "not-allowed" || errorCode === "service-not-allowed") {
                 return "Allow microphone and speech permission, then try again";
@@ -152,12 +215,16 @@ const VoiceRecognitionModal: React.FC<VoiceRecognitionModalProps> = ({
             if (errorCode === "network") {
                 return "Check internet connection and try again";
             }
-            return "Tap the microphone to try again";
+            return "Tap mic to try again";
         }
-        if (displayState === "processing") return "Searching...";
         if (isStarting) return "Please wait...";
+        if (isListening && partialResults?.[0]) {
+            return String(partialResults[0]);
+        }
         return 'Try saying "Appliances"';
-    }
+    };
+
+    const showPulse = displayState === "listening";
 
     return (
         <Modal
@@ -167,36 +234,47 @@ const VoiceRecognitionModal: React.FC<VoiceRecognitionModalProps> = ({
             onRequestClose={onClose}
         >
             <SafeAreaView style={styles.container}>
-                {/* Close Button */}
-                <TouchableOpacity style={styles.closeButton} onPress={onClose}>
-                    <Ionicons name="close" size={wp("6%")} color="#000" />
-                </TouchableOpacity>
+                <View style={styles.headerRow}>
+                   
+                    <TouchableOpacity style={styles.closeButton} onPress={onClose} hitSlop={14}>
+                        <Ionicons name="close" size={wp("7%")} color="#E53935" />
+                    </TouchableOpacity>
+                </View>
+                 <Text style={styles.headerTitle}>{getHeaderTitle()}</Text>
 
-                <View style={styles.content}>
-                    {/* Status Text */}
-                    <Text style={styles.statusText}>{getStatusText()}</Text>
+                <View style={styles.spacer} />
 
-                    {/* Sub Text / Hint */}
-                    <Text style={styles.subText}>{getSubText()}</Text>
-
-                    {/* Mic Icon Section */}
+                <View style={styles.bottomSection}>
                     <View style={styles.micContainer}>
-                        {displayState === 'listening' && (isListening || isStarting) && (
-                            <Animated.View style={[styles.pulseCircle, { transform: [{ scale: scaleAnim }] }]} />
+                        {showPulse && (
+                            <Animated.View
+                                style={[
+                                    styles.pulseCircle,
+                                    {
+                                        opacity: pulseOpacity,
+                                        transform: [{ scale: pulseScale }],
+                                    },
+                                ]}
+                            />
                         )}
 
                         <TouchableOpacity
-                            activeOpacity={0.8}
+                            activeOpacity={0.9}
                             onPress={handleMicPress}
-                            style={[styles.micButton, displayState === 'error' ? styles.micError : styles.micActive]}
+                            style={[
+                                styles.micButton,
+                                displayState === "error" ? styles.micError : styles.micActive,
+                            ]}
                         >
                             <Ionicons
-                                name={displayState === 'error' ? "mic-off" : "mic"}
-                                size={wp("8%")}
+                                name={displayState === "error" ? "mic-off" : "mic"}
+                                size={wp("7%")}
                                 color="#fff"
                             />
                         </TouchableOpacity>
                     </View>
+
+                    <Text style={styles.hintText}>{getHintText()}</Text>
                 </View>
             </SafeAreaView>
         </Modal>
@@ -206,64 +284,78 @@ const VoiceRecognitionModal: React.FC<VoiceRecognitionModalProps> = ({
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: "#fff",
+        backgroundColor: "#FFFFFF",
+    },
+    headerRow: {
+       
+        alignItems: "flex-end",
+        justifyContent: "space-between",
+        paddingHorizontal: wp("6%"),
+        paddingTop: hp("5%"),
+    },
+    headerTitle: {
+        flex: 1,
+        fontSize: wp("7%"),
+        fontFamily: "Poppins-SemiBold",
+        color: "#000000",
+        letterSpacing: 0.2,
+        padding: wp("4%"),
     },
     closeButton: {
-        alignSelf: "flex-start",
-        padding: wp("4%"),
-        marginTop: hp("1%"),
+        marginTop: hp("0.3%"),
+        padding: wp("0.5%"),
+  
     },
-    content: {
+    spacer: {
         flex: 1,
+    },
+    bottomSection: {
         alignItems: "center",
         justifyContent: "center",
-        paddingHorizontal: wp("5%"),
-        marginTop: -hp("10%"), // Push up slightly visually
-    },
-    statusText: {
-        fontSize: wp("6%"),
-        fontFamily: "Poppins-SemiBold", // Assuming font exists per project
-        color: "#000",
-        marginBottom: hp("2%"),
-        textAlign: 'center'
-    },
-    subText: {
-        fontSize: wp("3.5%"),
-        fontFamily: "Poppins-Regular",
-        color: "#666",
-        marginBottom: hp("8%"),
-        textAlign: 'center'
+        paddingBottom: hp("16%"),
+        paddingHorizontal: wp("6%"),
     },
     micContainer: {
+        width: PULSE_SIZE,
+        height: PULSE_SIZE,
         alignItems: "center",
         justifyContent: "center",
-        width: wp("30%"),
-        height: wp("30%"),
+        marginBottom: hp("2.5%"),
     },
     pulseCircle: {
-        position: 'absolute',
-        width: wp("25%"),
-        height: wp("25%"),
-        borderRadius: wp("12.5%"),
-        backgroundColor: "rgba(108, 99, 255, 0.1)", // Light purple
+        position: "absolute",
+        width: PULSE_SIZE,
+        height: PULSE_SIZE,
+        borderRadius: PULSE_SIZE / 2,
+        backgroundColor: "rgba(108, 99, 255, 0.2)",
     },
     micButton: {
-        width: wp("18%"),
-        height: wp("18%"),
-        borderRadius: wp("9%"),
+        width: MIC_SIZE,
+        height: MIC_SIZE,
+        borderRadius: MIC_SIZE / 2,
         alignItems: "center",
         justifyContent: "center",
-        elevation: 5,
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.2,
-        shadowRadius: 3,
+        backgroundColor: "#6C63FF",
+        elevation: 6,
+        shadowColor: "#6C63FF",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.22,
+        shadowRadius: 8,
+        zIndex: 2,
     },
     micActive: {
         backgroundColor: "#6C63FF",
     },
     micError: {
         backgroundColor: "#ff3b30",
+        shadowColor: "#ff3b30",
+    },
+    hintText: {
+        fontSize: wp("4.2%"),
+        fontFamily: "Poppins-Regular",
+        color: "#9A9A9A",
+        textAlign: "center",
+        lineHeight: hp("3.2%"),
     },
 });
 

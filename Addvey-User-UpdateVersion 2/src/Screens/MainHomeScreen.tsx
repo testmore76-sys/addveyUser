@@ -58,7 +58,7 @@ const MainHomeScreen = () => {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false); // For pull-to-refresh
   const [showMapButton, setShowMapButton] = useState(true); // Control map button visibility
-  const [recentViews, setRecentViews] = useState([]);
+  const [recentViewsRefreshKey, setRecentViewsRefreshKey] = useState(0);
   const [failedSliderImages, setFailedSliderImages] = useState<Record<number, boolean>>({});
   const { showCategoryModal, setShowCategoryModal } = useHomeFilter();
   const { showTabBar, hideTabBar } = useTabBarScroll();
@@ -169,6 +169,7 @@ const MainHomeScreen = () => {
       // getSavedLocation(), // Removed as handled by context
     ]);
 
+    setRecentViewsRefreshKey((key) => key + 1);
     setRefreshing(false);
   }, []);
 
@@ -208,6 +209,7 @@ const MainHomeScreen = () => {
     useCallback(() => {
       fetchSliders();
       fetchMainCategories();
+      setRecentViewsRefreshKey((key) => key + 1);
     }, [])
   );
 
@@ -278,6 +280,7 @@ const MainHomeScreen = () => {
       {/* Content with pull-to-refresh */}
       <ScrollView
         showsVerticalScrollIndicator={false}
+        directionalLockEnabled
         contentContainerStyle={styles.scrollViewContent}
         refreshControl={
           <RefreshControl
@@ -336,47 +339,49 @@ const MainHomeScreen = () => {
           </View>
         </Animated.View>
 
-        {/* Categories with staggered animation */}
-        <Animated.View
-          style={[
-            styles.categoriesContainer,
-            {
-              opacity: fadeAnim,
-              transform: [{ translateY: slideAnim }],
-            },
-          ]}
-        >
-          {categories.map((item, index) => (
-            <TouchableOpacity
-              key={index}
-              style={styles.categoryItem}
-              activeOpacity={0.7}
-              onPress={() =>
-                navigation.navigate("MapsCategories", { item: item })
-              }
-            >
-              <View style={styles.categoryIconContainer}>
-                <Image
-                  source={buildImageSource(item?.image)}
-                  style={styles.categoryIcon}
-                />
-              </View>
-              <Text style={styles.categoryText}>{item?.name}</Text>
-            </TouchableOpacity>
-          ))}
-        </Animated.View>
+        {/* Categories — scrolls away */}
+        <View style={styles.categoriesSection}>
+          <Animated.View
+            style={[
+              styles.categoriesContainer,
+              {
+                opacity: fadeAnim,
+                transform: [{ translateY: slideAnim }],
+              },
+            ]}
+          >
+            {categories.map((item, index) => (
+              <TouchableOpacity
+                key={index}
+                style={styles.categoryItem}
+                activeOpacity={0.7}
+                onPress={() =>
+                  navigation.navigate("MapsCategories", { item: item })
+                }
+              >
+                <View style={styles.categoryIconContainer}>
+                  <Image
+                    source={buildImageSource(item?.image)}
+                    style={styles.categoryIcon}
+                  />
+                </View>
+                <Text style={styles.categoryText}>{item?.name}</Text>
+              </TouchableOpacity>
+            ))}
+          </Animated.View>
+          <View style={styles.categoriesDivider} />
+        </View>
 
+        <View collapsable={false}>
+          <RecentViewedScreen refreshKey={recentViewsRefreshKey} />
+        </View>
 
-        <RecentViewedScreen />
-
-        {/* Sticky Filter Bar */}
-        <View style={styles.filterBarWrapper}>
+        {/* Filter bar — sticks at top when scrolled up */}
+        <View style={styles.filterBarWrapper} collapsable={false}>
           <FilterBar hideFilterIcon={true} />
         </View>
 
-        {/* Wrapper */}
-     
-          <HomeTypeScreen />
+        <HomeTypeScreen />
         
       </ScrollView>
 
@@ -553,18 +558,26 @@ const styles = StyleSheet.create({
     resizeMode: "cover",
   },
   dot: {
-    backgroundColor: "#fff",
+    backgroundColor: "#fee",
     width: wp(1.5),
     height: wp(1.5),
     borderRadius: wp(2),
     marginHorizontal: wp(1),
   },
   activeDot: {
-    backgroundColor: "#6C63FF",
-    width: wp(1.5),
+    backgroundColor: "#FFF",
+    width: wp(7),
     height: wp(1.5),
     borderRadius: wp(2),
     marginHorizontal: wp(1),
+  },
+
+  categoriesSection: {
+    backgroundColor: "#fff",
+  },
+  categoriesDivider: {
+    height: hp(0.1),
+    width: "100%",
   },
 
   /** Categories */
@@ -607,7 +620,12 @@ const styles = StyleSheet.create({
   filterBarWrapper: {
     backgroundColor: "#fff",
     paddingBottom: 0,
-    zIndex: 1000,
+    zIndex: 10,
+    elevation: 6,
+    shadowColor: "#000",
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
   },
 
   /** Map Button Container */

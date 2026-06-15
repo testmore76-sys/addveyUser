@@ -411,10 +411,18 @@ const MainProfileScreen: React.FC = () => {
 
       {/* Profile Card (after login) */}
       {isLoggedIn && (
-        <TouchableOpacity
-          style={styles.profileCard}
-          onPress={() => navigation.navigate("VerifyEmailProfile")}
-        >
+        <View style={styles.profileCard}>
+          <TouchableOpacity
+            style={styles.editButton}
+            onPress={() => navigation.navigate("VerifyEmailProfile")}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Image
+              source={require("../../assets/images/profile-edit.png")}
+              style={styles.editIcon}
+            />
+          </TouchableOpacity>
+
           <View style={styles.row}>
             <TouchableOpacity
               onPress={() => navigation.navigate("VerifyEmailProfile")}
@@ -434,9 +442,9 @@ const MainProfileScreen: React.FC = () => {
               />
             </TouchableOpacity>
             <View style={styles.profileDetails}>
-              <View style={styles.row}>
-                <Text style={styles.name}>{profileData?.name}</Text>
-              </View>
+              {profileData?.name ? (
+                <Text style={styles.name}>{profileData.name}</Text>
+              ) : null}
               <Text style={styles.phone}>{profileData?.phone}</Text>
             </View>
           </View>
@@ -485,7 +493,7 @@ const MainProfileScreen: React.FC = () => {
               </Text>
             )}
           </View>
-        </TouchableOpacity>
+        </View>
       )}
 
       {/* Scrollable Content */}
@@ -498,23 +506,23 @@ const MainProfileScreen: React.FC = () => {
               onPress={() => navigation.navigate("VerifyEmailProfile")}
             >
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text style={styles.sectionTitle}>Incomplete details</Text>
+                <Text style={[styles.sectionTitle,{fontSize: wp(3.5),fontFamily: "Poppins-Medium"}]}>Incomplete Details</Text>
                 <Feather name="arrow-right" size={20} color="#6C63FF" />
               </View>
 
-              <Text style={{ color: "#6C63FF", fontFamily: "Poppins-Medium", marginTop: hp(1), fontSize: wp(3.5) }}>
-                Add & verify your Email
+              <Text style={{ color: "#6C63FF", fontFamily: "Poppins-Medium", marginTop: hp(1), fontSize: wp(3) }}>
+                Add & verify your Email:
               </Text>
 
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: hp(1) }}>
-                <Text style={{ color: '#666', fontSize: wp(3), fontFamily: "Poppins-Regular", flex: 1, paddingRight: wp(2) }}>
+                <Text style={{ color: '#666', fontSize: wp(2.8), fontFamily: "Poppins-Regular", flex: 1, paddingRight: wp(2) }}>
                   Get latest updates of your buyings
                 </Text>
                 <TouchableOpacity
-                  style={{ backgroundColor: '#6C63FF', paddingHorizontal: wp(5), paddingVertical: hp(0.8), borderRadius: 20 }}
+                  style={{ backgroundColor: '#6C63FF', paddingHorizontal: wp(5), paddingVertical: hp(1.5), borderRadius: wp(6) }}
                   onPress={() => navigation.navigate("VerifyEmailProfile")}
                 >
-                  <Text style={{ color: '#fff', fontSize: wp(3), fontFamily: 'Poppins-Medium' }}>Continue</Text>
+                  <Text style={{ color: '#fff', fontSize: wp(2.5), fontFamily: 'Poppins-SemiBold' }}>Continue</Text>
                 </TouchableOpacity>
               </View>
             </TouchableOpacity>
@@ -522,50 +530,7 @@ const MainProfileScreen: React.FC = () => {
         )}
 
         {/* Language Section */}
-        <View style={styles.cardLanguage}>
-          <View style={styles.row}>
-            <View style={styles.shortLeftBorder} />
-            <Text style={styles.sectionTitle}>Try Addvey in your language</Text>
-          </View>
-          <View style={styles.langRow}>
-            {displayChips.length > 0 ? (
-              displayChips.map((chip) => {
-                // const isSelected = chip.id === selectedLanguageId;
-                const isUserSelected = selectedLangIds.includes(chip.id);
-                
-                return (
-                  <TouchableOpacity
-                    key={chip.id}
-                    style={[
-                      styles.langChip,
-                      isUserSelected && styles.activeLangChip,
-                      // isUserSelected && styles.userSelectedChip, // Highlight user's selected languages
-                    ]}
-                    onPress={() => setSelectedLanguageId(chip.id)}
-                  >
-                    <Text
-                      style={[
-                        styles.langText,
-                        isUserSelected && styles.activeLangText,
-                        // isUserSelected && styles.userSelectedText,
-                      ]}
-                    >
-                      {chip.native || chip.label}
-                      {/* {isUserSelected} */}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })
-            ) : (
-              <Text style={styles.noLanguagesTextChip}>
-                Loading languages...
-              </Text>
-            )}
-            <TouchableOpacity onPress={() => navigation.navigate("Language", { from: 'profile' })}>
-              <Text style={styles.moreText}>more+</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        
 
         {/* Rest of your code remains the same... */}
         {/* How to use */}
@@ -589,7 +554,7 @@ const MainProfileScreen: React.FC = () => {
         <View style={styles.cardLanguage}>
           <View style={styles.row}>
             <View style={styles.shortLeftBorder} />
-            <Text style={styles.sectionTitle}>Start selling for free</Text>
+            <Text style={styles.headerSectionTitleText}>Start selling for free</Text>
           </View>
           <TouchableOpacity
             style={styles.cardRowPostAdd}
@@ -600,7 +565,7 @@ const MainProfileScreen: React.FC = () => {
                 source={require("../../assets/images/3.png")}
                 style={styles.leftIcon}
               />
-              <Text style={styles.sectionTitle}>Addvey</Text>
+              <Text style={styles.sectionTitle}>Addvey Partner App</Text>
             </View>
             <Image
               source={require("../../assets/images/share.png")}
@@ -613,7 +578,7 @@ const MainProfileScreen: React.FC = () => {
         <View style={styles.cardLanguage}>
           <View style={styles.row}>
             <View style={styles.shortLeftBorder} />
-            <Text style={styles.sectionTitle}>FEEDBACK</Text>
+            <Text style={styles.headerSectionTitleText}>FEEDBACK</Text>
           </View>
           <TouchableOpacity
             style={styles.cardRowPostAdd}
@@ -654,7 +619,7 @@ const MainProfileScreen: React.FC = () => {
         <View style={styles.cardLanguage}>
           <View style={styles.row}>
             <View style={styles.shortLeftBorder} />
-            <Text style={styles.sectionTitle}>OTHERS</Text>
+            <Text style={styles.headerSectionTitleText}>OTHERS</Text>
           </View>
           <TouchableOpacity
             style={styles.cardRowPostAdd}
@@ -818,6 +783,11 @@ const styles = StyleSheet.create({
     borderBottomColor: "#eee",
     marginTop: hp(4),
   },
+  headerSectionTitleText:{
+    fontSize: wp("3%"),
+    fontFamily: "Poppins-Bold",
+    marginTop: hp(0.4),
+  },
   topBarTitle: {
     fontSize: wp("4%"),
     flex: 1,
@@ -826,7 +796,7 @@ const styles = StyleSheet.create({
     marginTop: hp(0.5),
   },
   topBarRight: { flexDirection: "row", alignItems: "center", gap: 13 },
-  scrollContent: { padding: wp("4%"), paddingBottom: hp("4%") },
+  scrollContent: { padding: wp("4%"), paddingBottom: hp("6%") },
 
   // Login Card
   loginCard: {
@@ -871,6 +841,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: wp(6),
     marginBottom: hp("1%"),
     marginHorizontal: wp(4),
+    position: "relative",
+  },
+  editButton: {
+    position: "absolute",
+    top: wp("13%"),
+    right: wp("4%"),
+    width: wp("10%"),
+    height: wp("10%"),
+    borderRadius: wp("5%"),
+    borderWidth: 0.3,
+    borderColor: "#000",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#fff",
+    zIndex: 1,
+    padding: 16
+  },
+  editIcon: {
+    width: wp("4%"),
+    height: wp("4%"),
+    resizeMode: "contain",
   },
   row: { flexDirection: "row", alignItems: "center" },
   profileImage: {
@@ -879,7 +870,7 @@ const styles = StyleSheet.create({
     borderRadius: wp("9%"),
     resizeMode: "contain",
   },
-  profileDetails: { marginLeft: wp("3.2%"), justifyContent: "center" },
+  profileDetails: { marginLeft: wp("3.2%"), justifyContent: "center",marginBottom: hp(-3) },
   profileImageTopbar: {
     width: wp("5.8%"),
     height: wp("5.8%"),
@@ -893,11 +884,11 @@ const styles = StyleSheet.create({
   },
   phone: { fontSize: wp("2.8%"), color: "#000000", marginTop: hp("0.2%") },
   detailsBlock: { marginTop: hp("1%"), alignItems: "flex-start" },
-  langLabel: { fontSize: wp("3%"), color: "#6E533F", marginBottom: hp("0.5%") },
+  langLabel: { fontSize: wp("2.5%"), color: "#6E533F", marginBottom: hp("0.5%") },
   followRow: { flexDirection: "row", alignItems: "center", marginTop: hp(1) },
-  followText: { fontSize: hp(1.6), color: "#6C63FF" },
+  followText: { fontSize: hp(1.3), color: "#6C63FF" },
   languages: {
-    fontSize: wp("3%"),
+    fontSize: wp("2.5%"),
     marginTop: hp(0.4),
     fontFamily: "Poppins-Medium",
   },
@@ -941,8 +932,8 @@ const styles = StyleSheet.create({
     marginBottom: hp("2%"),
   },
   sectionTitle: {
-    fontSize: wp("3.8%"),
-    fontFamily: "Poppins-Medium",
+    fontSize: wp("3%"),
+    fontFamily: "Poppins-SemiBold",
     marginTop: hp(0.4),
   },
   sectionTitleLogin: {
@@ -952,8 +943,8 @@ const styles = StyleSheet.create({
     color: "#FF0303",
   },
   leftIcon: {
-    width: wp("5%"),
-    height: wp("5%"),
+    width: wp("4%"),
+    height: wp("4%"),
     marginRight: wp("2%"),
     resizeMode: "contain",
   },
@@ -1024,7 +1015,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
     borderRadius: 12,
     padding: wp("4%"),
-    marginBottom: hp("2%"),
+    marginBottom: hp("7%"),
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",

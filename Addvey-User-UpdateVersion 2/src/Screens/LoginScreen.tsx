@@ -659,7 +659,7 @@ const LoginScreen: React.FC = () => {
                 width: wp("100%"),
               }}
             >
-              <TouchableOpacity
+              {/* <TouchableOpacity
                 style={[styles.langButton, { left: wp("4%"), right: "auto" }]}
                 activeOpacity={0.8}
                 onPress={openLangModal}
@@ -669,7 +669,7 @@ const LoginScreen: React.FC = () => {
                   {LANGUAGES.find((l) => l.id === selectedLang)?.label}
                 </Text>
                 <MaterialIcons name="arrow-drop-down" size={18} color="#fff" />
-              </TouchableOpacity>
+              </TouchableOpacity> */}
               <TouchableOpacity
                 style={styles.langButton}
                 activeOpacity={0.8}
@@ -755,7 +755,7 @@ const LoginScreen: React.FC = () => {
                   value={numberToCheck}
                   onChangeText={setNumberToCheck}
                 />
-                <TouchableOpacity
+                {/* <TouchableOpacity
                   style={styles.micButton}
                   onPress={() => handleMicPress()}
                   activeOpacity={0.8}
@@ -765,7 +765,7 @@ const LoginScreen: React.FC = () => {
                     size={18}
                     color="#000000"
                   />
-                </TouchableOpacity>
+                </TouchableOpacity> */}
                 {numberToCheck.length > 0 && (
                   <TouchableOpacity
                     style={styles.clearButton}
@@ -814,7 +814,7 @@ const LoginScreen: React.FC = () => {
               }}
               style={{ marginTop: 10, alignSelf: 'center' }}
             >
-              <Text style={{ color: '#0087FF', fontSize: 12 }}>Login with Truecaller</Text>
+              <Text style={{ color: '#0087FF', fontSize: 12, fontWeight: '700' }}>Login with Truecaller</Text>
             </TouchableOpacity>
 
             <View style={styles.separator}>
@@ -1140,8 +1140,8 @@ const styles = StyleSheet.create({
   logo: { width: wp(30), height: wp(40) },
 
   inputContainer: {
-    position: "relative",
-    width: "72%",
+    // position: "relative",
+    width: "73%",
     // justifyContent:'center'
   },
   card: {
@@ -1170,7 +1170,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderColor: "#e6e6e6",
     borderWidth: 1,
-    borderRadius: wp(4),
+    borderRadius: wp(3),
+    padding: wp("1.5%"),
     paddingHorizontal: wp("3%"),
     marginRight: wp("2%"),
     backgroundColor: "white",
@@ -1187,11 +1188,11 @@ const styles = StyleSheet.create({
   phoneInput: {
     borderColor: "#e6e6e6",
     borderWidth: 1,
-    borderRadius: wp(4),
-    paddingHorizontal: wp("4%"),
-    paddingRight: wp("18%"),
+    borderRadius: wp(3),
+    paddingHorizontal: wp("2%"),
+    // paddingRight: wp("18%"),
     fontSize: hp(1.7),
-    height: hp("5.3%"),
+    height: hp("6.3%"),
     color: "#111",
     backgroundColor: "white",
   },
@@ -1216,8 +1217,8 @@ const styles = StyleSheet.create({
   otpButton: {
     marginTop: hp(0.1),
     backgroundColor: "#C9B9FF",
-    paddingVertical: hp(1.5),
-    borderRadius: wp(4),
+    paddingVertical: hp(1.8),
+    borderRadius: wp(3),
     alignItems: "center",
   },
   otpButtonText: { fontSize: hp("1.9%"), fontWeight: "700", color: "#FFF" },

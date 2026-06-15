@@ -28,7 +28,8 @@ export interface OlaMapWebViewProps {
     region?: OlaMapRegion;
     markers?: OlaMapMarker[];
     showsUserLocation?: boolean;
-    userLocation?: { lat: number; lng: number };
+    userLocation?: { lat: number; lng: number; title?: string; address?: string };
+    mapPadding?: { top?: number; bottom?: number; left?: number; right?: number };
     routeCoordinates?: Array<{ lat: number; lng: number }>;
     onMapReady?: () => void;
     onMapPress?: (event: { lat: number; lng: number }) => void;
@@ -54,6 +55,7 @@ export const OlaMapWebView = forwardRef<OlaMapWebViewRef, OlaMapWebViewProps>((p
         markers = [],
         showsUserLocation = false,
         userLocation,
+        mapPadding,
         routeCoordinates,
         onMapReady,
         onMapPress,
@@ -125,6 +127,9 @@ export const OlaMapWebView = forwardRef<OlaMapWebViewRef, OlaMapWebViewProps>((p
                         sendMessage('UPDATE_MARKERS', markers);
                         lastMarkersRef.current = JSON.stringify(markers);
                     }
+                    if (mapPadding) {
+                        sendMessage('SET_MAP_PADDING', mapPadding);
+                    }
                     if (userLocation && showsUserLocation) {
                         sendMessage('UPDATE_USER_LOCATION', userLocation);
                     }
@@ -144,14 +149,13 @@ export const OlaMapWebView = forwardRef<OlaMapWebViewRef, OlaMapWebViewProps>((p
                     onMarkerPress?.(message.payload);
                     break;
                 case 'REGION_CHANGE':
-                    // Don't call onRegionChange to prevent infinite loops
-                    // Parent components should use ref methods instead
+                    onRegionChange?.(message.payload);
                     break;
             }
         } catch (error) {
             console.error('[OlaMap] Failed to parse message:', error);
         }
-    }, [markers, userLocation, showsUserLocation, routeCoordinates, onMapReady, onMapPress, onMarkerPress, onError, sendMessage]);
+    }, [markers, userLocation, mapPadding, showsUserLocation, routeCoordinates, onMapReady, onMapPress, onMarkerPress, onRegionChange, onError, sendMessage]);
 
     // Create a stable string representation for markers to prevent unnecessary updates
     const markersKey = useMemo(() => {
@@ -166,12 +170,19 @@ export const OlaMapWebView = forwardRef<OlaMapWebViewRef, OlaMapWebViewProps>((p
         }
     }, [markersKey, markers, sendMessage]);
 
+    // Update map padding
+    useEffect(() => {
+        if (isMapReady.current && mapPadding) {
+            sendMessage('SET_MAP_PADDING', mapPadding);
+        }
+    }, [mapPadding?.top, mapPadding?.bottom, mapPadding?.left, mapPadding?.right, sendMessage]);
+
     // Update user location
     useEffect(() => {
         if (isMapReady.current && userLocation && showsUserLocation) {
             sendMessage('UPDATE_USER_LOCATION', userLocation);
         }
-    }, [userLocation?.lat, userLocation?.lng, showsUserLocation, sendMessage]);
+    }, [userLocation?.lat, userLocation?.lng, userLocation?.title, userLocation?.address, showsUserLocation, sendMessage]);
 
     // Update route
     useEffect(() => {
@@ -184,16 +195,16 @@ export const OlaMapWebView = forwardRef<OlaMapWebViewRef, OlaMapWebViewProps>((p
         }
     }, [routeCoordinates, sendMessage]);
 
-    // Handle region prop changes - only animate if significantly different
+    // Animate only when region prop changes from parent (search / current location)
     useEffect(() => {
-        if (isMapReady.current && region) {
-            const regionKey = `${region.latitude.toFixed(4)},${region.longitude.toFixed(4)}`;
-            if (regionKey !== lastRegionRef.current) {
-                lastRegionRef.current = regionKey;
-                sendMessage('ANIMATE_TO_REGION', { region, duration: 500 });
-            }
-        }
-    }, [region?.latitude, region?.longitude, sendMessage]);
+        if (!isMapReady.current || !region) return;
+
+        const regionKey = `${region.latitude.toFixed(5)},${region.longitude.toFixed(5)}`;
+        if (regionKey === lastRegionRef.current) return;
+
+        lastRegionRef.current = regionKey;
+        sendMessage('ANIMATE_TO_REGION', { region, duration: 400 });
+    }, [region?.latitude, region?.longitude, region?.latitudeDelta, region?.longitudeDelta, sendMessage]);
 
     const html = useMemo(() => getOlaMapHtml(OLA_MAPS_CONFIG.API_KEY), []);
 

@@ -1,5 +1,5 @@
 // navigation/BottomTabs.tsx
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -56,13 +56,28 @@ const AnimatedTabBar = (props: BottomTabBarProps) => {
         right: 0,
         bottom: 0,
         zIndex: 99999,
-        elevation: 20,
-        backgroundColor: "#fff",
-        borderTopLeftRadius: wp("6%"),
-        borderTopRightRadius: wp("6%"),
         transform: [{ translateY: tabBarTranslateY }],
+        overflow: "visible",
       }}
     >
+      <View
+        style={{
+          position: "absolute",
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: TAB_HEIGHT,
+          backgroundColor: "#fff",
+          borderTopLeftRadius: wp("6.5%"),
+          borderTopRightRadius: wp("6.5%"),
+          overflow: "hidden",
+          elevation: 10,
+          shadowColor: "#000000",
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.08,
+          shadowRadius: 6,
+        }}
+      />
       <ScrollableTabBar {...props} />
     </Animated.View>
   );
@@ -82,7 +97,11 @@ const ScrollableTabBar = ({
         alignItems: "center",
         height: TAB_HEIGHT,
       }}
-      style={{ flexGrow: 0, overflow: "visible" }}
+      style={{
+        flexGrow: 0,
+        backgroundColor: "transparent",
+        overflow: "visible",
+      }}
     >
       {state.routes.map((route, index) => {
         const { options } = descriptors[route.key];
@@ -174,7 +193,7 @@ const ScrollableTabBar = ({
               <Text
                 style={{
                   color,
-                  fontSize: wp(2.2),
+                  fontSize: wp(2.0),
                   fontFamily: "Poppins-Medium",
                 }}
               >
@@ -195,7 +214,7 @@ const DummyScreen = () => (
     <Text>Dummy Screen</Text>
   </View>
 );
-const TAB_HEIGHT = 60;
+const TAB_HEIGHT = 56;
 
 const BottomTabs = () => {
   const [modalVisible, setModalVisible] = useState(false);
@@ -211,6 +230,24 @@ const BottomTabs = () => {
     resetResults,
   } = useVoiceRecognition();
   const { showPermissionModal, toggleModal, isLocationEnabled, currentLocation } = useLocationContext();
+
+  useEffect(() => {
+    if (!modalVisible) {
+      if (results.length > 0) {
+        resetResults();
+      }
+      return;
+    }
+
+    if (results && results.length > 0 && results[0]) {
+      const finalText = String(results[0]).trim();
+      if (!finalText) return;
+      setShowBorder(false);
+      setModalVisible(false);
+      resetResults();
+      navigation.navigate("BuySellSearch", { initialQuery: finalText });
+    }
+  }, [results, modalVisible]);
 
   const toggleVoiceSearch = async () => {
     if (isListening) {
@@ -276,11 +313,11 @@ const BottomTabs = () => {
           tabBarShowLabel: true,
           tabBarStyle: {
             height: TAB_HEIGHT,
-            paddingBottom: 10,
-            paddingTop: 5,
-            borderTopWidth: 0, // Handled by wrapper
-            backgroundColor: "transparent", // Let wrapper handle background
-            elevation: 0, // Wrapper handles elevation
+            paddingBottom: hp(1.2),
+            paddingTop: hp(2),
+            backgroundColor: "transparent",
+            borderTopWidth: 0,
+            elevation: 0,
           },
           tabBarActiveTintColor: "#000000",
           tabBarInactiveTintColor: "#999",
@@ -298,7 +335,7 @@ const BottomTabs = () => {
               <Text
                 style={{
                   color: "red",
-                  fontSize: wp(2.2),
+                  fontSize: wp(1.8),
                   fontWeight: focused ? "600" : "400",
                   fontFamily: "Poppins-Medium",
                 }}
@@ -341,7 +378,7 @@ const BottomTabs = () => {
             tabBarLabel: ({ focused }) => (
               <Text
                 style={{
-                  fontSize: wp(2.2),
+                  fontSize: wp(1.8),
                   fontWeight: focused ? "600" : "400",
                   fontFamily: "Poppins-Medium",
                 }}
@@ -376,7 +413,7 @@ const BottomTabs = () => {
               !modalVisible ? (
                 <Text
                   style={{
-                    fontSize: wp(2.2),
+                    fontSize: wp(1.8),
                     fontWeight: focused ? "600" : "400",
                     fontFamily: "Poppins-Medium",
                   }}
@@ -396,9 +433,9 @@ const BottomTabs = () => {
 
                 <Feather
                   name="search"
-                  size={showBorder ? 30 : 20}
+                  size={showBorder ? 30 : 24}
                   color={showBorder ? "#000" : "#00000099"}
-                  style={{ alignSelf: "center", zIndex: 1, top: showBorder ? hp(-5) : hp(-0.5) }}
+                  style={{ alignSelf: "center", zIndex: 1, top: showBorder ? hp(-5) : hp(-0.2) }}
                 />
               </View>
             ),
@@ -419,7 +456,7 @@ const BottomTabs = () => {
             tabBarLabel: ({ focused }) => (
               <Text
                 style={{
-                  fontSize: wp(2.2),
+                  fontSize: wp(1.8),
                   fontWeight: focused ? "600" : "400",
                   fontFamily: "Poppins-Medium",
                 }}
@@ -442,10 +479,11 @@ const BottomTabs = () => {
           name="You"
           component={MainProfileScreen}
           options={{
+            tabBarStyle: { display: "none" },
             tabBarLabel: ({ focused }) => (
               <Text
                 style={{
-                  fontSize: wp(2.2),
+                  fontSize: wp(1.8),
                   fontWeight: focused ? "600" : "400",
                   fontFamily: "Poppins-Medium",
                 }}
@@ -542,11 +580,14 @@ const BottomTabs = () => {
                     value={results?.[0] ?? ""}
                     editable={false}
                   />
-                  <TouchableOpacity style={styles.micIcon} disabled onPress={toggleVoiceSearch}>
-                    <Ionicons
-                      name={isListening ? "mic" : "mic-outline"}
-                      size={20}
-                      color={isListening ? "#6C63FF" : "#ff5200"}
+                  <TouchableOpacity
+                    style={styles.micIcon}
+                    onPress={toggleVoiceSearch}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Image
+                      source={require("../../assets/images/mic.png")}
+                      style={[styles.micImage, isListening && { opacity: 0.7 }]}
                     />
                   </TouchableOpacity>
                 </TouchableOpacity>
@@ -576,25 +617,27 @@ export default BottomTabs;
 
 const styles = StyleSheet.create({
   searchBorderContainer: {
-    width: 70,
-    height: 50,
+    width: 75,
+    height: 54,
     borderColor: "#ddd",
     borderWidth: 1,
     borderTopWidth: 0,
     marginTop: hp(7),
+    elevation: 2,
+    bottom: -7,
     // borderTopLeftWidth: 0,
     // borderTopRightWidth: 0,
 
     borderBottomEndRadius: 40,
     borderBottomStartRadius: 40,
     backgroundColor: "#fff",
-    // justifyContent: "center",
+    justifyContent: "center",
     alignItems: "center",
     // elevation: 5,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.2,
-    shadowRadius: 3,
+    shadowRadius: 2,
     // height:90
   },
   borderWhiteOverlay: {
@@ -682,5 +725,10 @@ const styles = StyleSheet.create({
   },
   micIcon: {
     padding: 4,
+  },
+  micImage: {
+    width: wp(5),
+    height: wp(5),
+    resizeMode: "contain",
   },
 });

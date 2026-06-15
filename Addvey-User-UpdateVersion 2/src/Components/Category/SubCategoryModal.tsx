@@ -320,22 +320,16 @@ const SubCategoryModal: React.FC<SubCategoryModalProps> = ({
     const visibleItems = isExpanded ? items : items.slice(0, 8);
 
     return (
-      <View key={subCategory.id} style={styles.sectionContainer}>
-        {/* Section Header */}
-        <View style={styles.sectionHeader}>
-          <View style={styles.sectionLine} />
-          <View style={styles.sectionIconWrapper}>
-            <Image
-              source={{ uri: Base_URL + subCategory?.image }}
-              style={styles.sectionIcon}
-              resizeMode="contain"
-            />
-          </View>
-          <Text style={styles.sectionTitle}>{subCategory.name}</Text>
-          <View style={styles.sectionLine} />
+      <View key={subCategory.id} style={styles.sectionCard}>
+        <View style={styles.sectionCardHeader}>
+          <Image
+            source={{ uri: Base_URL + subCategory?.image }}
+            style={styles.sectionCardIcon}
+            resizeMode="contain"
+          />
+          <Text style={styles.sectionCardTitle}>{subCategory.name}</Text>
         </View>
 
-        {/* Grid Items */}
         <View style={styles.gridContainer}>
           {visibleItems.map((item: any, index: number) => (
             <TouchableOpacity
@@ -384,60 +378,62 @@ const SubCategoryModal: React.FC<SubCategoryModalProps> = ({
       statusBarTranslucent={true}
     >
       <View style={styles.modalOverlay}>
-        <View style={styles.modalContainer}>
-          {/* Modal Header */}
-          <View style={styles.modalHeader}>
-            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-              <Ionicons name="close" size={24} color="#000" />
+        <TouchableOpacity
+          style={styles.backdropTouchable}
+          onPress={onClose}
+          activeOpacity={1}
+        />
+
+        <View style={styles.sheetWrapper}>
+          <View style={styles.closeButtonRow}>
+            <TouchableOpacity onPress={onClose} style={styles.closeButton} activeOpacity={0.8}>
+              <Ionicons name="close" size={22} color="#000" />
             </TouchableOpacity>
-            <Text style={styles.modalTitle}>Sub Categories</Text>
-            <View style={styles.placeholder} />
           </View>
 
-          {/* Modal Content */}
-          <View style={styles.modalContent}>
-            {isSubLoading && !categoryData && <LoadingModal />}
-            
-            {isSubError && !categoryData && (
-              <View style={styles.centerContainer}>
-                <Text style={styles.errorText}>Error loading subcategories.</Text>
-                <TouchableOpacity onPress={() => refetchSubcategories()} style={styles.retryButton}>
-                  <Text style={styles.retryText}>Retry</Text>
-                </TouchableOpacity>
-              </View>
-            )}
+          <View style={styles.modalContainer}>
+            <View style={styles.modalContent}>
+              {isSubLoading && !categoryData && <LoadingModal />}
 
-            {/* Main Category Header */}
-            {parentCategory && (
-              <View style={styles.categoryHeader}>
-                <Image
-                  source={
-                    parentCategory?.image
-                      ? { uri: Base_URL + parentCategory.image }
-                      : require("../../../assets/images/car.png")
-                  }
-                  style={styles.categoryIcon}
-                />
-                <Text style={styles.categoryTitle}>{parentCategory.name}</Text>
-              </View>
-            )}
-
-            {/* Sub Categories List */}
-            {dataToUse && dataToUse.length > 0 ? (
-              <ScrollView 
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.scrollContent}
-              >
-                {dataToUse.map((subCategory: any) => renderSubCategorySection(subCategory))}
-              </ScrollView>
-            ) : (
-              !isSubLoading && (
-                <View style={styles.emptyContainer}>
-                  <Ionicons name="folder-open-outline" size={60} color="#ccc" />
-                  <Text style={styles.emptyText}>No subcategories found</Text>
+              {isSubError && !categoryData && (
+                <View style={styles.centerContainer}>
+                  <Text style={styles.errorText}>Error loading subcategories.</Text>
+                  <TouchableOpacity onPress={() => refetchSubcategories()} style={styles.retryButton}>
+                    <Text style={styles.retryText}>Retry</Text>
+                  </TouchableOpacity>
                 </View>
-              )
-            )}
+              )}
+
+              {dataToUse && dataToUse.length > 0 ? (
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={styles.scrollContent}
+                >
+                  {parentCategory && (
+                    <View style={styles.categoryHeader}>
+                      <Image
+                        source={
+                          parentCategory?.image
+                            ? { uri: Base_URL + parentCategory.image }
+                            : require("../../../assets/images/car.png")
+                        }
+                        style={styles.categoryIcon}
+                      />
+                      <Text style={styles.categoryTitle}>{parentCategory.name}</Text>
+                    </View>
+                  )}
+
+                  {dataToUse.map((subCategory: any) => renderSubCategorySection(subCategory))}
+                </ScrollView>
+              ) : (
+                !isSubLoading && (
+                  <View style={styles.emptyContainer}>
+                    <Ionicons name="folder-open-outline" size={60} color="#ccc" />
+                    <Text style={styles.emptyText}>No subcategories found</Text>
+                  </View>
+                )
+              )}
+            </View>
           </View>
         </View>
       </View>
@@ -447,44 +443,52 @@ const SubCategoryModal: React.FC<SubCategoryModalProps> = ({
 
 export default SubCategoryModal;
 
+const MODAL_HEIGHT = Dimensions.get('window').height * 0.9;
+
 const styles = StyleSheet.create({
-  // Modal Styles
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'flex-end',
   },
-  modalContainer: {
-    height: Dimensions.get('window').height * 0.9,
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    overflow: 'hidden',
+  backdropTouchable: {
+    ...StyleSheet.absoluteFillObject,
   },
-  modalHeader: {
-    flexDirection: 'row',
+  sheetWrapper: {
+    height: MODAL_HEIGHT + hp(5),
+    justifyContent: 'flex-end',
+    zIndex: 2,
+  },
+  closeButtonRow: {
+    alignItems: 'flex-end',
+    paddingRight: wp('4%'),
+    marginBottom: hp('1.2%'),
+    zIndex: 3,
+  },
+  closeButton: {
+    width: wp(8),
+    height: wp(8),
+    borderRadius: wp(5),
+    backgroundColor: '#fff',
+    justifyContent: 'center',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: wp('4%'),
-    paddingVertical: hp('2%'),
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-    backgroundColor: '#fff',
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
   },
-  modalTitle: {
-    fontSize: wp('4.5%'),
-    fontFamily: 'Poppins-Bold',
-    color: '#000',
+  modalContainer: {
+    height: MODAL_HEIGHT,
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    overflow: 'hidden',
   },
   modalContent: {
     flex: 1,
     backgroundColor: '#fff',
-  },
-  closeButton: {
-    padding: 5,
-  },
-  placeholder: {
-    width: 34,
+    paddingHorizontal: wp('4%'),
   },
 
   // Content Styles
@@ -513,100 +517,91 @@ const styles = StyleSheet.create({
     fontSize: wp('3.5%'),
   },
 
-  // Category Header
   categoryHeader: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: wp('4%'),
-    paddingVertical: hp('2%'),
-    borderBottomWidth: 1,
-    borderBottomColor: '#f5f5f5',
+    marginTop: hp('2%'),
+    marginBottom: hp('2%'),
   },
   categoryIcon: {
     width: wp(10),
     height: wp(10),
     resizeMode: "contain",
-    marginRight: 12,
   },
   categoryTitle: {
     fontSize: wp('5%'),
+    marginLeft: 10,
     fontFamily: "Poppins-Bold",
     color: '#000',
-    flex: 1,
   },
 
-  // Scroll Content
   scrollContent: {
-    paddingHorizontal: wp('4%'),
-    paddingTop: hp('2%'),
     paddingBottom: hp('10%'),
   },
 
-  // Section Styles
-  sectionContainer: {
-    marginBottom: hp('4%'),
+  sectionCard: {
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#f0f0f0',
+    paddingVertical: hp('2%'),
+    paddingHorizontal: wp('2.5%'),
+    marginBottom: hp('2.5%'),
   },
-  sectionHeader: {
+  sectionCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: hp('2%'),
   },
-  sectionIconWrapper: {
-    marginHorizontal: 10,
-    padding: 5,
+  sectionCardIcon: {
+    width: wp(10),
+    height: wp(10),
+    marginRight: 8,
   },
-  sectionIcon: {
-    width: wp(6),
-    height: wp(6),
-  },
-  sectionTitle: {
-    fontSize: wp('4.2%'),
+  sectionCardTitle: {
+    fontSize: wp('4.5%'),
     fontFamily: "Poppins-Bold",
-    color: "#333",
-    marginHorizontal: 5,
-  },
-  sectionLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: "#E0E0E0",
+    color: '#000',
   },
 
   // Grid Styles
   gridContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
   },
   gridItem: {
-    width: '23%',
-    marginBottom: hp('2.5%'),
+    width: '25%',
+    marginBottom: hp('3%'),
     alignItems: 'center',
+    paddingHorizontal: 4,
   },
   gridIconWrapper: {
-    width: wp('14%'),
-    height: wp('14%'),
+    width: wp('15%'),
+    height: wp('15%'),
     borderColor: "#E0E0E0",
-    borderWidth: 0.8,
-    borderRadius: 12,
+    borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 6,
+    marginBottom: 8,
     backgroundColor: '#fff',
   },
   gridImage: {
-    width: "65%",
-    height: "65%",
+    width: "60%",
+    height: "60%",
   },
   gridText: {
     fontSize: wp('3%'),
     fontFamily: "Poppins-Medium",
     textAlign: 'center',
-    color: "#444",
-    lineHeight: 16,
+    color: "#333",
   },
   viewMoreWrapper: {
-    borderStyle: 'dashed',
-    borderWidth: 1.5,
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: "#E0E0E0",
+    borderRadius: 50,
   },
 
   // Empty State

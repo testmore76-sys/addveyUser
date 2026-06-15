@@ -304,16 +304,26 @@ const ChatMainScreen: React.FC = () => {
       .toLowerCase();
   };
 
+  const getMessageTimestamp = (message?: {
+    createdAt?: string;
+    timestamp?: string;
+  }) => message?.createdAt || message?.timestamp || "";
+
   // Get last message for a user
   const getLastMessage = (userId: string) => {
     const userChats = chatUsers
       .filter((chat) => chat.senderId === userId || chat.receiverId === userId)
-      .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+      .sort(
+        (a, b) =>
+          new Date(getMessageTimestamp(b)).getTime() -
+          new Date(getMessageTimestamp(a)).getTime()
+      );
 
     return (
       userChats[0] || {
         message: "Start a conversation...",
         timestamp: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
       }
     );
   };
@@ -443,7 +453,7 @@ const ChatMainScreen: React.FC = () => {
               {user?.partner?.name || "Unknown User"}
             </Text>
             <Text style={styles.dateText}>
-              {formatDate(lastMessage?.createdAt)}
+              {formatDate(getMessageTimestamp(lastMessage))}
             </Text>
           </View>
 
@@ -452,7 +462,7 @@ const ChatMainScreen: React.FC = () => {
               {user.lastMessage || "No product"}
             </Text>
             <Text style={styles.dateText}>
-              {lastMessage?.createdAt.split("T")[1]?.slice(0, 5) || ""}
+              {formatTime(getMessageTimestamp(lastMessage))}
             </Text>
           </View>
 
@@ -469,10 +479,10 @@ const ChatMainScreen: React.FC = () => {
               ]}
               numberOfLines={1}
             >
-              {lastMessage.message}
+              {lastMessage?.message || "Start a conversation..."}
             </Text>
             <Text style={styles.timeText}>
-              {formatTime(lastMessage.timestamp)}
+              {formatTime(getMessageTimestamp(lastMessage))}
             </Text>
           </View>
         </View>

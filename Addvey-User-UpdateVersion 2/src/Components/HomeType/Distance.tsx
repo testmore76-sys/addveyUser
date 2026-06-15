@@ -6,7 +6,8 @@ import {
     ScrollView,
     StyleSheet,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import CloseButton from "../Common/CloseButton";
 import {
     widthPercentageToDP as wp,
     heightPercentageToDP as hp,
@@ -19,6 +20,8 @@ interface ListTypeModalProps {
 }
 
 const Distance: React.FC<ListTypeModalProps> = ({ onClose, onSelect, selectedValue }) => {
+    const insets = useSafeAreaInsets();
+    const bottomInset = Math.max(insets.bottom, hp(3));
     // Default logic might need check
     const [selectedOption, setSelectedOption] = useState<string>(selectedValue || "Sell");
 
@@ -36,13 +39,12 @@ const Distance: React.FC<ListTypeModalProps> = ({ onClose, onSelect, selectedVal
 
     return (
         <View style={styles.overlay}>
-            {/* Close Icon Outside Modal */}
-            <TouchableOpacity style={styles.closeIconContainer} onPress={onClose}>
-                <Ionicons name="close" size={wp("6.5%")} color="#000" />
-            </TouchableOpacity>
+            <CloseButton
+                onPress={onClose}
+                style={styles.closeIconContainer}
+            />
 
-            {/* Modal Content */}
-            <View style={styles.modalContainer}>
+            <View style={[styles.modalContainer, { paddingBottom: bottomInset + hp(5) }]}>
                 {/* Header */}
                 <View style={styles.header}>
                     <Text style={styles.headerTitle}>Distance</Text>
@@ -76,6 +78,7 @@ const Distance: React.FC<ListTypeModalProps> = ({ onClose, onSelect, selectedVal
                         </TouchableOpacity>
                     ))}
                 </ScrollView>
+                <View style={styles.divider} />
 
                 {/* Footer Buttons */}
                 <View style={styles.footer}>
@@ -106,21 +109,10 @@ const styles = StyleSheet.create({
         justifyContent: "flex-end",
     },
     closeIconContainer: {
-        // position: "absolute",
-        // top: hp("54%"),
-        // right: wp("3%"),
-        alignSelf: 'flex-end',
-        marginRight: wp("3%"),
-        marginBottom: hp("1%"),
+        alignSelf: "flex-end",
+        marginRight: wp(4),
+        marginBottom: hp(1),
         zIndex: 999,
-        backgroundColor: "#fff",
-        borderRadius: wp("10%"),
-        padding: wp("2%"),
-        elevation: 5,
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.25,
-        shadowRadius: 3.5,
     },
     modalContainer: {
         backgroundColor: "#fff",
@@ -128,8 +120,8 @@ const styles = StyleSheet.create({
         borderTopRightRadius: wp("5%"),
         paddingHorizontal: wp("5%"),
         paddingTop: hp("2%"),
-        paddingBottom: hp("3%"),
-        maxHeight: hp("80%"),
+        paddingBottom: hp("6%"),
+        maxHeight: hp("90%"),
     },
     header: {
         flexDirection: "row",
@@ -138,7 +130,7 @@ const styles = StyleSheet.create({
         marginBottom: hp("1.5%"),
     },
     headerTitle: {
-        fontSize: wp("5%"),
+        fontSize: wp("4%"),
         color: "#000",
         fontFamily: 'Poppins-Medium'
     },
@@ -155,7 +147,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: wp(3)
     },
     optionText: {
-        fontSize: wp("3.5%"),
+        fontSize: wp("3.0%"),
         color: "#000",
         fontFamily: 'Poppins-Medium'
     },
@@ -183,7 +175,7 @@ const styles = StyleSheet.create({
     },
     clearAll: {
         color: "#FF0303",
-        fontSize: wp("3.8%"),
+        fontSize: wp("3.0%"),
         fontFamily: 'Poppins-Medium'
     },
     applyBtn: {
@@ -195,6 +187,6 @@ const styles = StyleSheet.create({
     applyText: {
         color: "#fff",
         fontFamily: 'Poppins-Medium',
-        fontSize: wp("3.5%"),
+        fontSize: wp("3.0%"),
     },
 });

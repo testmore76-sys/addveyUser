@@ -1,13 +1,16 @@
 import React from 'react';
-import { View, TouchableOpacity, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, TouchableOpacity, Text, StyleSheet, Image } from 'react-native';
 
 const MapViewButton = ({title ="Map", onPress }) => {
   return (
     <View style={styles.container}>
       <TouchableOpacity style={styles.button} onPress={onPress}>
-        <Ionicons name="map-outline" size={16} color="#fff" />
-        <Text style={styles.text}>{title ?? 'Map'}</Text>
+      <Text style={styles.text}>{title ?? 'Map'}</Text>
+        <Image
+          source={require("../../assets/images/map-icon.png")}
+          style={styles.icon}
+        />
+       
       </TouchableOpacity>
     </View>
   );
@@ -35,6 +38,13 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.25,
     shadowRadius: 3.84,
     elevation: 5,
+  },
+  icon: {
+    width: 16,
+    height: 16,
+    resizeMode: 'contain',
+    tintColor: '#fff',
+    marginHorizontal:4
   },
   text: {
     color: '#fff',

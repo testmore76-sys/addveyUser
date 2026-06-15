@@ -14,7 +14,7 @@ import {
   widthPercentageToDP as wp,
   heightPercentageToDP as hp,
 } from "react-native-responsive-screen";
-import { useNavigation } from "@react-navigation/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AddCardPreview from "./ExampleCard";
 
 interface IntroScreen {
@@ -24,7 +24,7 @@ interface IntroScreen {
 
 const IntroScreen: React.FC<IntroScreen> = ({ visible, onClose }) => {
   const slideAnim = useRef(new Animated.Value(0)).current;
-  const navigation = useNavigation<any>();
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     if (visible) {
@@ -57,112 +57,113 @@ const IntroScreen: React.FC<IntroScreen> = ({ visible, onClose }) => {
         <Animated.View
           style={[styles.modalContainer, { transform: [{ translateY }] }]}
         >
-          <View style={styles.headerRow}>
-            <View style={styles.headerTextContainer}>
-              <Text style={styles.introText}>Introducing</Text>
-              <Text style={styles.titleText}>Addvey Maps</Text>
+          <View style={styles.modalBody}>
+            <View style={styles.headerRow}>
+              <View style={styles.headerTextContainer}>
+                <Text style={styles.introText}>Introducing</Text>
+                <Text style={styles.titleText}>Addvey Maps</Text>
+              </View>
+
+              <View style={styles.qrBox}>
+                <Image
+                  source={require("../../../assets/images/intro.png")}
+                  style={{
+                    width: wp(20),
+                    height: wp(20),
+                    resizeMode: "contain",
+                  }}
+                />
+              </View>
             </View>
 
-            <View style={styles.qrBox}>
-              <Image
-                source={require("../../../assets/images/intro.png")}
-                style={{
-                  width: wp(20),
-                  height: wp(20),
-                  resizeMode: "contain",
-                }}
-              />
-            </View>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.scrollContent}
+            >
+              <Text style={styles.sectionTitle}>What is Addvey Maps?</Text>
+              <Text style={styles.description}>
+                Addvey Maps help you discover listings and services near you. With
+                real-time location-based search, you can:
+              </Text>
+
+              <View style={styles.pointRow}>
+                <Entypo
+                  name="dot-single"
+                  size={14}
+                  color="#000"
+                  style={styles.pointIcon}
+                />
+                <Text style={styles.pointText}>
+                  Find products and services nearby
+                </Text>
+              </View>
+
+              <View style={styles.pointRow}>
+                <Entypo
+                  name="dot-single"
+                  size={14}
+                  color="#000"
+                  style={styles.pointIcon}
+                />
+                <Text style={styles.pointText}>
+                  Filter by category, price, and distance
+                </Text>
+              </View>
+
+              <View style={styles.pointRow}>
+                <Entypo
+                  name="dot-single"
+                  size={14}
+                  color="#000"
+                  style={styles.pointIcon}
+                />
+                <Text style={styles.pointText}>
+                  Get directions directly through the app
+                </Text>
+              </View>
+
+              <Text style={styles.sectionTitle}>How Addvey Maps Works</Text>
+
+              <View style={styles.listContainer}>
+                <Text style={styles.bulletPoint}>
+                  • Enable Location – Allow location access to use the map.
+                </Text>
+                <Text style={styles.bulletPoint}>
+                  • Browse Listings – View available products and services on the
+                  map.
+                </Text>
+                <Text style={styles.bulletPoint}>
+                  • Filter Results – Narrow down by category, price, and distance.
+                </Text>
+                <Text style={styles.bulletPoint}>
+                  • Tap to Connect – Tap on a pin to view more details and contact
+                  the seller.
+                </Text>
+              </View>
+
+              <View style={styles.exampleContainer}>
+                <Text style={styles.exampleText}>Example Listing</Text>
+                <View style={styles.exampleLine} />
+              </View>
+
+              <AddCardPreview />
+            </ScrollView>
           </View>
 
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.scrollContent}
+          <View
+            style={[
+              styles.bottomSection,
+              { paddingBottom: Math.max(insets.bottom, hp(1.5)) },
+            ]}
           >
-            <Text style={styles.sectionTitle}>What is Addvey Maps?</Text>
-            <Text style={styles.description}>
-              Addvey Maps help you discover listings and services near you. With
-              real-time location-based search, you can:
+            <Text style={styles.bottomTitle}>Quick, Easy, and Smart!</Text>
+            <Text style={styles.bottomSubtitle}>
+              Explore your neighborhood with Addvey QR.
             </Text>
 
-            <View style={styles.pointRow}>
-              <Entypo
-                name="dot-single"
-                size={14}
-                color="#000"
-                style={styles.pointIcon}
-              />
-              <Text style={styles.pointText}>
-                Find products and services nearby
-              </Text>
-            </View>
-
-            <View style={styles.pointRow}>
-              <Entypo
-                name="dot-single"
-                size={14}
-                color="#000"
-                style={styles.pointIcon}
-              />
-              <Text style={styles.pointText}>
-                Filter by category, price, and distance
-              </Text>
-            </View>
-
-            <View style={styles.pointRow}>
-              <Entypo
-                name="dot-single"
-                size={14}
-                color="#000"
-                style={styles.pointIcon}
-              />
-              <Text style={styles.pointText}>
-                Get directions directly through the app
-              </Text>
-            </View>
-
-            <Text style={styles.sectionTitle}>How Addvey Maps Works</Text>
-
-            <View style={styles.listContainer}>
-              <Text style={styles.bulletPoint}>
-                • Enable Location – Allow location access to use the map.
-              </Text>
-              <Text style={styles.bulletPoint}>
-                • Browse Listings – View available products and services on the
-                map.
-              </Text>
-              <Text style={styles.bulletPoint}>
-                • Filter Results – Narrow down by category, price, and distance.
-              </Text>
-              <Text style={styles.bulletPoint}>
-                • Tap to Connect – Tap on a pin to view more details and contact
-                the seller.
-              </Text>
-            </View>
-
-            <View style={styles.exampleContainer}>
-              <Text style={styles.exampleText}>Example Listing</Text>
-              <View style={styles.exampleLine} />
-            </View>
-
-            <AddCardPreview />
-          </ScrollView>
-
-          <View style={styles.bottomSection}>
-            <View style={styles.bottomContent}>
-              <Text style={styles.bottomTitle}>Quick, Easy, and Smart!</Text>
-              <Text style={styles.bottomSubtitle}>
-                Explore your neighborhood with Addvey QR.
-              </Text>
-
-              <TouchableOpacity
-                style={styles.bottomButton}
-                onPress={onClose}
-                // onPress={() => navigation.navigate("QrCodeScanner")}
-              >
-                <Text style={styles.bottomButtonText}>Continue</Text>
-              </TouchableOpacity>
-            </View>
+            <TouchableOpacity style={styles.bottomButton} onPress={onClose}>
+              <Text style={styles.bottomButtonText}>Continue</Text>
+            </TouchableOpacity>
           </View>
         </Animated.View>
       </View>
@@ -193,9 +194,13 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
     borderTopLeftRadius: wp(6),
     borderTopRightRadius: wp(6),
+    height: hp(85),
+    overflow: "hidden",
+  },
+  modalBody: {
+    flex: 1,
     paddingHorizontal: wp(5),
     paddingTop: hp(3),
-    height: hp(75),
   },
   headerRow: {
     flexDirection: "row",
@@ -231,7 +236,7 @@ const styles = StyleSheet.create({
   },
 
   scrollContent: {
-    paddingBottom: hp(20),
+    paddingBottom: hp(2),
   },
   description: {
     fontSize: wp(3.2),
@@ -288,17 +293,12 @@ const styles = StyleSheet.create({
     marginTop: hp(0.8),
   },
   bottomSection: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
     backgroundColor: "#f9f9ff",
-    paddingVertical: hp(2),
+    paddingTop: hp(2),
     paddingHorizontal: wp(5),
-    borderTopLeftRadius: wp(10),
-    borderTopRightRadius: wp(10),
+    borderTopWidth: 1,
+    borderTopColor: "#EEEEEE",
   },
-  bottomContent: {},
   bottomTitle: {
     fontSize: wp(3.2),
     color: "#6E533F",
@@ -307,16 +307,16 @@ const styles = StyleSheet.create({
   bottomSubtitle: {
     fontSize: wp(3.2),
     color: "#6E533F",
-    marginBottom: hp(2),
+    marginBottom: hp(1.5),
     fontFamily: "Poppins-Medium",
   },
   bottomButton: {
+    width: "100%",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#6C63FF",
-    paddingVertical: hp(1.3),
-    paddingHorizontal: wp(8),
+    paddingVertical: hp(1.5),
     borderRadius: wp(5),
     elevation: 3,
   },

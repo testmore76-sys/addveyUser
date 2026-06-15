@@ -14,6 +14,7 @@ import {
   Keyboard,
   FlatList,
   InteractionManager,
+  Platform,
 } from "react-native";
 import {
   widthPercentageToDP as wp,
@@ -50,16 +51,24 @@ const BuySellSearchScreen = () => {
   const [showSearchResults, setShowSearchResults] = useState(false);
   const insets = useSafeAreaInsets();
   const [voiceModalVisible, setVoiceModalVisible] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   const handleVoiceResult = (text: string) => {
     const recognizedText = String(text || "").trim();
     if (!recognizedText) return;
+
+    setVoiceModalVisible(false);
+    Keyboard.dismiss();
+    searchInputRef.current?.blur();
     setSearchQuery(recognizedText);
     setShowSearchResults(true);
+    addSearchToHistory(recognizedText);
     searchProducts(recognizedText);
   };
 
   const toggleVoiceSearch = () => {
+    Keyboard.dismiss();
+    searchInputRef.current?.blur();
     setVoiceModalVisible(true);
   };
 
@@ -92,6 +101,24 @@ const BuySellSearchScreen = () => {
   }, [searchQuery]);
 
 
+  // Track keyboard height so floating mic stays above it
+  useEffect(() => {
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+
+    const keyboardShowListener = Keyboard.addListener(showEvent, (event) => {
+      setKeyboardHeight(event.endCoordinates.height);
+    });
+    const keyboardHideListener = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      keyboardShowListener.remove();
+      keyboardHideListener.remove();
+    };
+  }, []);
+
   // Add keyboard listeners
   useEffect(() => {
     const keyboardDidHideListener = Keyboard.addListener(
@@ -103,7 +130,7 @@ const BuySellSearchScreen = () => {
     const focusTask = InteractionManager.runAfterInteractions(() => {
       // Small delay even after interactions can help on some sluggish devices
       setTimeout(() => {
-        if (searchInputRef.current) {
+        if (!voiceModalVisible && searchInputRef.current) {
           searchInputRef.current.focus();
         }
       }, 100);
@@ -113,7 +140,7 @@ const BuySellSearchScreen = () => {
       keyboardDidHideListener.remove();
       focusTask.cancel();
     };
-  }, [searchQuery]);
+  }, [searchQuery, voiceModalVisible]);
 
   // Search products API
   const searchProducts = async (query: string) => {
@@ -125,6 +152,8 @@ const BuySellSearchScreen = () => {
       const url = `${EndPoints.getProduct}?name=${encodeURIComponent(query)}`;
 
       const response = await getApi(url, setSearchLoading, token, true);
+      console.log("Search API URL:", url);
+      console.log("Search results:", response?.data?.data);
 
       if (response?.data?.data) {
         setSearchResults(response.data.data);
@@ -154,6 +183,8 @@ const BuySellSearchScreen = () => {
       );
 
       if (response?.data) {
+        console.log("Recent searches API:", EndPoints.showSearchedHistory);
+        console.log("Recent searches data:", response.data.data);
         const searches = response.data.data.map((item) => item.queryText);
         setRecentSearches(searches);
       }
@@ -253,6 +284,8 @@ const BuySellSearchScreen = () => {
       setLoading(true);
       const response = await getApi(EndPoints.getCategories, setLoading, token);
       const cats = response.data.data || [];
+      console.log("Categories API:", EndPoints.getCategories);
+      console.log("Main categories data:", cats);
       setCategories(cats);
 
       // Immediately fetch subcategories for all main categories
@@ -272,7 +305,10 @@ const BuySellSearchScreen = () => {
 
     setSubCategoryLoading(prev => ({ ...prev, [categoryId]: true }));
     try {
-      const response = await getApi(`${EndPoints.getSubCategories}${categoryId}`, () => { }, token, true);
+      const subCategoryUrl = `${EndPoints.getSubCategories}${categoryId}`;
+      const response = await getApi(subCategoryUrl, () => { }, token, true);
+      console.log("SubCategories API:", subCategoryUrl);
+      console.log(`SubCategories for parentId ${categoryId}:`, response?.data?.data);
       if (response?.success) {
         setSubCategories(prev => ({ ...prev, [categoryId]: response.data?.data || [] }));
       }
@@ -372,10 +408,16 @@ const BuySellSearchScreen = () => {
   }
 
   const navigateToSubCategory = (subCat, parentCat) => {
+    console.log("Navigate to ListView:", {
+      subcategory: subCat,
+      parentCategory: parentCat,
+      subcategories: subCategories[parentCat.id] || [],
+    });
     navigation.navigate("ListView", {
       subcategory: subCat,
       category: parentCat,
       parentCategory: parentCat,
+      subcategories: subCategories[parentCat.id] || [],
     });
   }
 
@@ -395,7 +437,7 @@ const BuySellSearchScreen = () => {
         >
           <Ionicons name="arrow-back" size={wp("6%")} color="#1A1A1A" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Search for cars, bikes, etc.</Text>
+        <Text style={styles.headerTitle}>Search for stores, pets, PG, & more</Text>
       </View>
 
       {/* Search Bar Section */}
@@ -414,25 +456,29 @@ const BuySellSearchScreen = () => {
             blurOnSubmit={true}
           />
           {searchQuery ? (
-            <View style={{ flexDirection: "row" }}>
-              <TouchableOpacity onPress={clearSearch}>
-                <Ionicons name="close-circle" size={wp("5%")} color="#999" />
+
+          <TouchableOpacity onPress={clearSearch}>
+                <Ionicons name="close" size={wp("5%")} color="red" />
               </TouchableOpacity>
-              <View style={{ borderColor: "black", borderWidth: 0.5, height: hp("2%"), marginLeft: 10, }} />
+           
+          ):null}
+          <View style={styles.verticalLine} />
+          
+          {searchQuery ? (
+            <View style={{ flexDirection: "row" }}> 
+              {/* <View style={{ borderColor: "black", borderWidth: 0.5, height: hp("2%"), marginLeft: 10, }} /> */}
               <TouchableOpacity onPress={toggleVoiceSearch} style={{ paddingHorizontal: 5 }}>
-                <Ionicons
-                  name={"mic-outline"}
-                  size={wp("5%")}
-                  color={"#999"}
+                <Image
+                  source={require("../../assets/images/mic.png")}
+                  style={{ width: wp("5%"), height: wp("5%"), resizeMode: "contain" }}
                 />
               </TouchableOpacity>
             </View>
           ) : (
             <TouchableOpacity onPress={toggleVoiceSearch} style={{ paddingHorizontal: 5 }}>
-              <Ionicons
-                name={"mic-outline"}
-                size={wp("5%")}
-                color={"#999"}
+              <Image
+                source={require("../../assets/images/mic.png")}
+                style={{ width: wp("5%"), height: wp("5%"), resizeMode: "contain" }}
               />
             </TouchableOpacity>
           )}
@@ -550,7 +596,7 @@ const BuySellSearchScreen = () => {
                             toggleCategory(category.id);
                           }}>
                             <View style={[styles.subCatIconContainer, styles.viewMoreContainer]}>
-                              <Feather name="arrow-down" size={wp("6%")} color="#6C63FF" />
+                              <Feather name="arrow-down" size={wp("5%")} color="#6C63FF" />
                             </View>
                             <Text style={styles.viewMoreText}>View more</Text>
                           </TouchableOpacity>
@@ -582,7 +628,10 @@ const BuySellSearchScreen = () => {
 
       {/* Close Icon */}
       {detailsVisible && (
-        <TouchableOpacity style={[styles.closeIcon, { top: hp(20) - 25 - insets.top }]} onPress={closeDetails}>
+        <TouchableOpacity
+          style={[styles.closeIcon, { top: hp(20) - hp(5.5) - insets.top }]}
+          onPress={closeDetails}
+        >
           <Ionicons name="close" size={22} color="#000" />
         </TouchableOpacity>
       )}
@@ -595,11 +644,21 @@ const BuySellSearchScreen = () => {
       </Animated.View>
 
       {/* Floating Image Button (Bottom Right) */}
-      <TouchableOpacity style={styles.voiceButton} onPress={toggleVoiceSearch}>
-        <Ionicons
-          name={"mic-outline"}
-          size={wp("8%")}
-          color="#fff"
+      <TouchableOpacity
+        style={[
+          styles.voiceButton,
+          {
+            bottom:
+              keyboardHeight > 0
+                ? keyboardHeight + hp("1.5%")
+                : hp("5%") + insets.bottom,
+          },
+        ]}
+        onPress={toggleVoiceSearch}
+      >
+        <Image
+          source={require("../../assets/images/mic.png")}
+          style={{ width: wp("6%"), height: wp("6%"), resizeMode: "contain" }}
         />
       </TouchableOpacity>
 
@@ -631,7 +690,7 @@ const styles = StyleSheet.create({
     marginRight: wp("3%"),
   },
   headerTitle: {
-    fontSize: wp("3.5%"),
+    fontSize: wp("3.1%"),
     color: "#6E533F", // brownish color from image
     fontFamily: "Poppins-Regular",
   },
@@ -659,9 +718,16 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: wp("3.8%"),
+    fontSize: wp("3%"),
     color: "#000",
-    fontFamily: "Poppins-Medium", // Bold search text
+    fontFamily: "Poppins-Regular", // Bold search text
+  },
+  verticalLine: {
+    width: 1,
+    height: hp(2.5),
+    backgroundColor: "#999",
+    marginHorizontal: wp(2),
+    alignSelf: "center",
   },
   // Recent Searches
   recentContainer: {
@@ -759,31 +825,31 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: hp("0.8%"),
     overflow: 'hidden',
-    borderWidth: 1,
     borderColor: "#eee",
-    padding: 5
+    padding: 4
   },
   viewMoreContainer: {
     backgroundColor: "#fff",
     borderWidth: 1,
     borderColor: "#E0E0E0",
     borderRadius: wp("50%"), // Circular
-    width: wp("14%"),
-    height: wp("14%"),
+    width: wp("13%"),
+    height: wp("13%"),
   },
   subCatImage: {
-    width: "100%",
-    height: "100%",
+    width: wp(14),
+    height: wp(14),
   },
   subCatName: {
-    fontSize: wp("3%"),
+    fontSize: wp("2.2%"),
     color: "#000",
     textAlign: "center",
     fontFamily: "Poppins-Medium",
-    lineHeight: wp("4%"),
+    lineHeight: wp("3%"),
+    letterSpacing: 0.6
   },
   viewMoreText: {
-    fontSize: wp("3%"),
+    fontSize: wp("2.3%"),
     color: "#333",
     textAlign: "center",
     fontFamily: "Poppins-Regular",
@@ -885,12 +951,15 @@ const styles = StyleSheet.create({
   },
   voiceButton: {
     position: "absolute",
-    bottom: hp("5%"),
+    height: wp("15%"),
+    width: wp("15%"),
     right: wp("5%"),
-    backgroundColor: "#6C63FF",
-    borderRadius: wp("10%"),
-    padding: wp("3%"),
-    elevation: 8,
+    zIndex: 50,
+    elevation: 50,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: "#FFFFFF",
+    borderRadius: wp("15%"),
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.25,
@@ -916,13 +985,19 @@ const styles = StyleSheet.create({
   },
   closeIcon: {
     position: "absolute",
-
-    right: 15,
-    alignSelf: 'flex-start',
+    right: wp(4),
     zIndex: 101,
-    padding: 5,
-    backgroundColor: "white",
-    borderRadius: 20,
+    width: wp(8),
+    height: wp(8),
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#fff",
+    borderRadius: wp(5),
+    elevation: 3,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
   },
   loadingContainer: {
     paddingVertical: hp("2%"),

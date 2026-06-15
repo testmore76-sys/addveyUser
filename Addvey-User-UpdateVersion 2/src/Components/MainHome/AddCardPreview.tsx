@@ -13,7 +13,7 @@ import {
   heightPercentageToDP as hp,
 } from "react-native-responsive-screen";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useNavigation } from "@react-navigation/native";
+import { useIsFocused, useNavigation } from "@react-navigation/native";
 
 import {
   apiHelper,
@@ -27,7 +27,12 @@ import FilterModal, { FilterState } from "../HomeType/FilterModal";
 import ProductCard, { Product } from "./ProductCard";
 import { styles } from "./AddCardPreviewStyle";
 import FilterBar from "./FilterBar";
-import { useHomeFilter } from "../../context/HomeFilterContext";
+import {
+  useHomeFilter,
+  DEFAULT_FILTER_STATE,
+  DEFAULT_FILTER_PARAMS,
+} from "../../context/HomeFilterContext";
+import { logFilterApiPayload } from "../../utils/filterApiParams";
 interface AnimatedProductCardProps {
   item: Product;
   index: number;
@@ -71,25 +76,42 @@ const AddCardPreview = ({
   hidePostCount = false,
   setCount,
   hideFilter = false,
-  from="",
-  similarData=null,
+  from = "",
+  similarData = null,
   disableListScroll = false,
+  parentCategory,
+  subCategory,
+  siblingSubcategories = [],
+  onSubCategoryChange,
+  enableFilterModal = false,
 }: {
   type?: string;
   EndpointUrl?: string;
   hidePostCount?: boolean;
   setCount?: (count: number) => void;
   hideFilter?: boolean;
-  from?:string,
-  similarData?:any,
+  from?: string;
+  similarData?: any;
   disableListScroll?: boolean;
+  parentCategory?: { id?: string; name?: string };
+  subCategory?: { id?: string; _id?: string; name?: string; title?: string };
+  siblingSubcategories?: Array<{
+    id?: string;
+    _id?: string;
+    name?: string;
+    title?: string;
+  }>;
+  onSubCategoryChange?: (subCategoryId: string) => void;
+  enableFilterModal?: boolean;
 }) => {
   const navigation = useNavigation();
+  const isFocused = useIsFocused();
   const [productCart, setProductCart] = useState<Product[]>([]);
   const [token, setToken] = useState("");
   const [loading, setLoading] = useState(false);
   const [tokenLoaded, setTokenLoaded] = useState(false);
   const [visibleProductIds, setVisibleProductIds] = useState<string[]>([]);
+  const skipFilterResetRef = useRef(false);
 
   // Access Context
   const {
@@ -129,6 +151,128 @@ const AddCardPreview = ({
       init();
     }
   }, []);
+
+  const subCategoryId = subCategory?.id || subCategory?._id;
+
+  useEffect(() => {
+    if (!subCategoryId) return;
+    if (skipFilterResetRef.current) {
+      skipFilterResetRef.current = false;
+      return;
+    }
+    setCurrentFilters(DEFAULT_FILTER_STATE);
+    setFilterParams(DEFAULT_FILTER_PARAMS);
+  }, [subCategoryId]);
+
+  const appendSharedFilterParams = useCallback(
+    (params: string[]) => {
+      if (currentFilters.vehicleType.length > 0) {
+        params.push(
+          `type=${currentFilters.vehicleType
+            .map((v) => v.toLowerCase())
+            .join(",")}`
+        );
+      } else if (filterParams.listType) {
+        params.push(
+          `type=${encodeURIComponent(filterParams.listType.toLowerCase())}`
+        );
+      }
+
+      if (filterParams.distance) {
+        if (filterParams.distance === "Distance") {
+          params.push(`sortBy=${encodeURIComponent("relevance")}`);
+        } else if (filterParams.distance === "From Low to High") {
+          params.push(`sortBy=${encodeURIComponent("lowToHigh")}`);
+        } else if (filterParams.distance === "From High to Low") {
+          params.push(`sortBy=${encodeURIComponent("highToLow")}`);
+        }
+      }
+
+      if (filterParams.recent) {
+        params.push(`recent=${encodeURIComponent(filterParams.recent)}`);
+      }
+
+      if (filterParams.language) {
+        params.push(
+          `creatorLanguage=${encodeURIComponent(
+            filterParams.language.toLowerCase()
+          )}`
+        );
+      }
+
+      if (filterParams.quickResponse) {
+        params.push(
+          `QuickResponse=${encodeURIComponent(filterParams.quickResponse)}`
+        );
+      }
+
+      if (currentFilters.budget.min > 0 || currentFilters.budget.max < 30) {
+        params.push(`minPrice=${Math.round(currentFilters.budget.min * 1000)}`);
+        params.push(
+          `maxPrice=${Math.round(currentFilters.budget.max * 100000)}`
+        );
+      }
+
+      if (currentFilters.brands.length > 0) {
+        params.push(
+          `attributes[brand]=${encodeURIComponent(
+            currentFilters.brands.join(", ")
+          )}`
+        );
+      }
+
+      if (currentFilters.years.length > 0) {
+        params.push(
+          `attributes[year]=${encodeURIComponent(
+            currentFilters.years.join(", ")
+          )}`
+        );
+      }
+
+      if (currentFilters.owners.length > 0) {
+        params.push(
+          `attributes[owners]=${encodeURIComponent(
+            currentFilters.owners.join(", ")
+          )}`
+        );
+      }
+
+      if (currentFilters.transmission.length > 0) {
+        params.push(
+          `attributes[transmission]=${encodeURIComponent(
+            currentFilters.transmission.join(", ")
+          )}`
+        );
+      }
+
+      if (currentFilters.fuel.length > 0) {
+        params.push(
+          `attributes[fuel]=${encodeURIComponent(
+            currentFilters.fuel.join(", ")
+          )}`
+        );
+      }
+
+      if (currentFilters.kmDriven.length > 0) {
+        params.push(
+          `attributes[kmDriven]=${encodeURIComponent(
+            currentFilters.kmDriven.join(", ")
+          )}`
+        );
+      }
+
+      if (currentFilters.others.length > 0) {
+        params.push(
+          `attributes[features]=${encodeURIComponent(
+            currentFilters.others.join(", ")
+          )}`
+        );
+      }
+
+      return params;
+    },
+    [filterParams, currentFilters]
+  );
 
   // Build endpoint URL based on filter parameters
   const buildEndpointUrl = useCallback(() => {
@@ -203,6 +347,14 @@ const AddCardPreview = ({
       );
     }
 
+    if (currentFilters.owners.length > 0) {
+      params.push(
+        `attributes[owners]=${encodeURIComponent(
+          currentFilters.owners.join(", ")
+        )}`
+      );
+    }
+
     if (currentFilters.transmission.length > 0) {
       params.push(
         `attributes[transmission]=${encodeURIComponent(
@@ -214,6 +366,14 @@ const AddCardPreview = ({
     if (currentFilters.fuel.length > 0) {
       params.push(
         `attributes[fuel]=${encodeURIComponent(currentFilters.fuel.join(", "))}`
+      );
+    }
+
+    if (currentFilters.kmDriven.length > 0) {
+      params.push(
+        `attributes[kmDriven]=${encodeURIComponent(
+          currentFilters.kmDriven.join(", ")
+        )}`
       );
     }
 
@@ -231,21 +391,69 @@ const AddCardPreview = ({
     return finalUrl;
   }, [filterParams, currentFilters]);
 
+  const resolveProductUrl = useCallback(() => {
+    if (type === "Favorite") {
+      return EndPoints.getFavorite;
+    }
+
+    const params: string[] = [];
+    const endpointSubCategory =
+      EndpointUrl?.match(/superSubCategory=([^&]+)/)?.[1];
+    const resolvedSubCategoryId =
+      currentFilters.superSubCategory ||
+      subCategoryId ||
+      (endpointSubCategory
+        ? decodeURIComponent(endpointSubCategory)
+        : undefined);
+
+    if (resolvedSubCategoryId) {
+      params.push(
+        `superSubCategory=${encodeURIComponent(resolvedSubCategoryId)}`
+      );
+    } else if (filterParams.category && filterParams.category !== "All") {
+      params.push(
+        `superSubCategory=${encodeURIComponent(filterParams.category)}`
+      );
+    }
+
+    appendSharedFilterParams(params);
+
+    if (params.length > 0) {
+      return `${EndPoints.getProduct}?${params.join("&")}`;
+    }
+
+    if (EndpointUrl) {
+      return EndpointUrl;
+    }
+
+    return EndPoints.getProduct + buildEndpointUrl().replace("/product/view-products", "");
+  }, [
+    type,
+    EndpointUrl,
+    subCategoryId,
+    currentFilters,
+    filterParams,
+    appendSharedFilterParams,
+    buildEndpointUrl,
+  ]);
+
   const fetchProductCart = useCallback(
     async (urr?: string) => {
-      console.log("✅ Fetching_fetchProductCart___...");
-
       try {
-        // Use custom EndpointUrl if provided, otherwise build from filters
-        const url = EndpointUrl
-          ? EndpointUrl
-          : urr
-            ? EndPoints.getProduct + urr
-            : buildEndpointUrl();
+        const url = urr
+          ? EndPoints.getProduct + urr
+          : resolveProductUrl();
 
         const finalUrl =
           type && type == "Favorite" ? EndPoints.getFavorite : url;
 
+        logFilterApiPayload("FILTER API CALL", currentFilters, {
+          parentCategoryName: parentCategory?.name,
+          parentCategoryId: parentCategory?.id,
+          subCategoryName: subCategory?.name || subCategory?.title,
+          subCategoryId:
+            currentFilters.superSubCategory || subCategoryId,
+        });
         console.log("Making API call to:", finalUrl);
 
         const res = await apiHelper(finalUrl, {
@@ -288,16 +496,15 @@ const AddCardPreview = ({
         setProductCart([]);
       }
     },
-    [EndpointUrl, type, token, buildEndpointUrl]
+    [resolveProductUrl, type, token]
   );
 
   // Initial fetch when token is loaded
   useEffect(() => {
     if (tokenLoaded) {
-      console.log("🔄 Initial fetch (token loaded, token exists:", !!token, ")");
       fetchProductCart();
     }
-  }, [tokenLoaded, EndpointUrl]);
+  }, [tokenLoaded, EndpointUrl, subCategoryId]);
 
   // Refetch when filter params change
   useEffect(() => {
@@ -320,8 +527,10 @@ const AddCardPreview = ({
     count += currentFilters.vehicleType?.length || 0;
     count += currentFilters.brands?.length || 0;
     count += currentFilters.years?.length || 0;
+    count += currentFilters.owners?.length || 0;
     count += currentFilters.transmission?.length || 0;
     count += currentFilters.fuel?.length || 0;
+    count += currentFilters.kmDriven?.length || 0;
     count += currentFilters.others?.length || 0;
     if (currentFilters.budget?.min > 0 || currentFilters.budget?.max < 30)
       count++;
@@ -352,9 +561,28 @@ const AddCardPreview = ({
 
   // Handle FilterModal apply
   const handleApplyFilters = (filters: Partial<FilterState>) => {
-    console.log("🔄 Applying filters:", filters);
-    setCurrentFilters((prev) => ({ ...prev, ...filters })); // Correctly merge or replace
+    const mergedFilters = { ...currentFilters, ...filters } as FilterState;
+
+    logFilterApiPayload("FILTER API PARAMS (by category)", mergedFilters, {
+      parentCategoryName: parentCategory?.name,
+      parentCategoryId: parentCategory?.id,
+      subCategoryName: subCategory?.name || subCategory?.title,
+      subCategoryId:
+        mergedFilters.superSubCategory || subCategoryId,
+    });
+
+    setCurrentFilters(mergedFilters);
+    if (filters.superSubCategory && onSubCategoryChange) {
+      skipFilterResetRef.current = true;
+      onSubCategoryChange(filters.superSubCategory);
+    }
     setShowFilterModal(false);
+  };
+
+  const handleClearAllFilters = () => {
+    setCurrentFilters(DEFAULT_FILTER_STATE);
+    setFilterParams(DEFAULT_FILTER_PARAMS);
+    setActiveFilterCount(0);
   };
 
   // Handle favorite press
@@ -432,28 +660,7 @@ const AddCardPreview = ({
           </Text>
           <TouchableOpacity
             style={styles.clearAllButton}
-            onPress={() => {
-              setFilterParams({
-                category: "",
-                listType: "",
-                distance: "",
-                recent: "",
-                language: "",
-                search: "",
-                quickResponse: "",
-              });
-              setCurrentFilters({
-                category: [],
-                vehicleType: [],
-                budget: { min: 0, max: 30 },
-                brands: [],
-                years: [],
-                transmission: [],
-                fuel: [],
-                others: [],
-                attributes: {},
-              });
-            }}
+            onPress={handleClearAllFilters}
           >
             <Text style={styles.clearAllText}>Clear All</Text>
           </TouchableOpacity>
@@ -540,18 +747,25 @@ const AddCardPreview = ({
         />
       </Modal>
 
-      <Modal
-        animationType="slide"
-        transparent
-        visible={showFilterModal}
-        onRequestClose={() => setShowFilterModal(false)}
-      >
-        <FilterModal
-          onClose={() => setShowFilterModal(false)}
-          onApplyFilters={handleApplyFilters}
-          initialFilters={currentFilters}
-        />
-      </Modal>
+      {enableFilterModal && isFocused && (
+        <Modal
+          animationType="slide"
+          transparent
+          visible={showFilterModal}
+          onRequestClose={() => setShowFilterModal(false)}
+        >
+          <FilterModal
+            visible={showFilterModal}
+            onClose={() => setShowFilterModal(false)}
+            onApplyFilters={handleApplyFilters}
+            onClearAll={handleClearAllFilters}
+            initialFilters={currentFilters}
+            activeParentCategory={parentCategory}
+            activeSubCategory={subCategory}
+            siblingSubcategories={siblingSubcategories}
+          />
+        </Modal>
+      )}
 
       {loading && <LoadingModal />}
     </View>

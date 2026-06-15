@@ -108,22 +108,16 @@ const CategoryDetailsScreen: React.FC<CategoryDetailsScreenProps> = (props) => {
     const visibleItems = isExpanded ? items : items.slice(0, 8); // Show 8 items when collapsed
 
     return (
-      <View key={subCategory.id} style={styles.sectionContainer}>
-        {/* Section Header */}
-        <View style={styles.sectionHeader}>
-          <View style={styles.sectionLine} />
-          <View style={styles.sectionIconWrapper}>
-            <Image
-              source={{ uri: Base_URL + subCategory?.image }}
-              style={styles.sectionIcon}
-              resizeMode="contain"
-            />
-          </View>
-          <Text style={styles.sectionTitle}>{subCategory.name}</Text>
-          <View style={styles.sectionLine} />
+      <View key={subCategory.id} style={styles.sectionCard}>
+        <View style={styles.sectionCardHeader}>
+          <Image
+            source={{ uri: Base_URL + subCategory?.image }}
+            style={styles.sectionCardIcon}
+            resizeMode="contain"
+          />
+          <Text style={styles.sectionCardTitle}>{subCategory.name}</Text>
         </View>
 
-        {/* Grid Items */}
         <View style={styles.gridContainer}>
           {visibleItems.map((item: any, index: number) => (
             <TouchableOpacity
@@ -175,24 +169,23 @@ const CategoryDetailsScreen: React.FC<CategoryDetailsScreenProps> = (props) => {
         </View>
       )}
 
-      {/* Main Category Header */}
-      {!isSubLoading && !isSubError && subcatgoryData?.data?.data?.length > 0 && (
-        <View style={styles.topHeading}>
-          <Image
-            source={
-              subcatgoryData?.data?.data[0].parentCategory?.image
-                ? { uri: Base_URL + subcatgoryData?.data?.data[0].parentCategory?.image }
-                : require("../../assets/images/car.png")
-            }
-            style={styles.topIcon}
-          />
-          <Text style={styles.topHeadingText}>
-            {subcatgoryData?.data?.data[0].parentCategory?.name}
-          </Text>
-        </View>
-      )}
-
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+        {!isSubLoading && !isSubError && subcatgoryData?.data?.data?.length > 0 && (
+          <View style={styles.topHeading}>
+            <Image
+              source={
+                subcatgoryData?.data?.data[0].parentCategory?.image
+                  ? { uri: Base_URL + subcatgoryData?.data?.data[0].parentCategory?.image }
+                  : require("../../assets/images/car.png")
+              }
+              style={styles.topIcon}
+            />
+            <Text style={styles.topHeadingText}>
+              {subcatgoryData?.data?.data[0].parentCategory?.name}
+            </Text>
+          </View>
+        )}
+
         {subcatgoryData?.data?.data?.map((subCategory: any) => renderSubCategorySection(subCategory))}
       </ScrollView>
 
@@ -251,30 +244,30 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: hp("5%"),
   },
-  sectionContainer: {
-    marginBottom: hp("3%"),
+  sectionCard: {
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#E8E8E8",
+    paddingVertical: hp("2%"),
+    paddingHorizontal: wp("2.5%"),
+    marginBottom: hp("2.5%"),
   },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  sectionCardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: hp("2%"),
   },
-  sectionIconWrapper: {
-    marginHorizontal: 8,
+  sectionCardIcon: {
+    width: wp(7),
+    height: wp(7),
+    marginRight: 8,
   },
-  sectionIcon: {
-    width: wp(6),
-    height: wp(6),
-  },
-  sectionTitle: {
+  sectionCardTitle: {
     fontSize: wp("4.5%"),
     fontFamily: "Poppins-Bold",
     color: "#000",
-  },
-  sectionLine: {
-    flex: 1,
-    height: 1.5, // Thicker line like in image? Or faint? Image looks thin but visible.
-    backgroundColor: "#E0E0E0", // Or slightly darker #F0F0F0
   },
   gridContainer: {
     flexDirection: 'row',
@@ -292,12 +285,12 @@ const styles = StyleSheet.create({
     width: wp("15%"),
     height: wp("15%"),
     borderColor: "#E0E0E0",
-    borderWidth: 0.4,
-    // backgroundColor: "#F5F5F5",
-    borderRadius: 14, // Slightly rounder
+    // borderWidth: 1,
+    // borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 8,
+    backgroundColor: "#fff",
   },
   gridImage: {
     width: "60%",

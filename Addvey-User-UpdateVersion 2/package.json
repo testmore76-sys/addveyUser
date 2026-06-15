@@ -2,10 +2,12 @@
   "name": "addvey",
   "license": "0BSD",
   "version": "1.0.0",
-  "main": "index.js",
+  "main": "index.ts",
   "scripts": {
     "start": "expo start",
+    "start:dev": "adb reverse tcp:8081 tcp:8081 2>/dev/null || true && expo start --dev-client",
     "android": "expo run:android",
+    "android:dev": "adb reverse tcp:8081 tcp:8081 2>/dev/null || true && expo run:android",
     "ios": "expo run:ios",
     "androidRelease": "cd android &&./gradlew assembleRelease",
     "bundle": "react-native bundle --platform android --dev false --entry-file index.js --bundle-output android/app/src/main/assets/index.android.bundle --assets-dest android/app/src/main/res/",

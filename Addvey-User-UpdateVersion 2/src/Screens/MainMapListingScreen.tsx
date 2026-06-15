@@ -33,14 +33,16 @@ import Distance from "../Components/HomeType/Distance";
 import { useVoiceRecognition } from "../hooks/useVoiceRecognition";
 import FilterModal from "../Components/FilterModal";
 
+const CITY_MAP_DELTA = 0.06;
+
 const MainMapListingScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [region, setRegion] = useState({
     latitude: 17.4933,
     longitude: 78.3997,
-    latitudeDelta: 0.01,
-    longitudeDelta: 0.01,
+    latitudeDelta: CITY_MAP_DELTA,
+    longitudeDelta: CITY_MAP_DELTA,
   });
   const [introVisible, setInroVisible] = useState(false);
   const [activeFilter, setActiveFilter] = useState<string | null>(null);
@@ -83,11 +85,16 @@ const MainMapListingScreen: React.FC = () => {
   // 🟢 Other Filters State
   const [isRecentActive, setIsRecentActive] = useState(false);
   const [isQuickResponseActive, setIsQuickResponseActive] = useState(false);
-
+  const [userLocation, setUserLocation] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
+  const [userAddress, setUserAddress] = useState("");
 
   // Height settings
   const MIN_HEIGHT = hp(25);  // Minimum height when collapsed
   const MAX_HEIGHT = hp(55);  // Maximum height when expanded
+  const [mapBottomPadding, setMapBottomPadding] = useState(MAX_HEIGHT);
 
   // Drag animation states
   const bottomSheetHeight = useRef(new Animated.Value(MAX_HEIGHT)).current;
@@ -197,10 +204,6 @@ const MainMapListingScreen: React.FC = () => {
       if (res?.data?.data.length > 0) {
         setActiveCategory(res.data?.data[0]);
         fetchSubCategories(res.data?.data[0]?.id);
-        // Focus camera on first category products
-        setTimeout(() => {
-          focusCameraOnProducts(res.data?.data[0]?.id, 'mainCategory');
-        }, 1500);
       }
     } else {
       console.warn("⚠️ Failed to fetch:", res.message);
@@ -317,6 +320,21 @@ const MainMapListingScreen: React.FC = () => {
     }
   };
 
+  const animateToCityRegion = (
+    latitude: number,
+    longitude: number,
+    duration = 1000
+  ) => {
+    const cityRegion = {
+      latitude,
+      longitude,
+      latitudeDelta: CITY_MAP_DELTA,
+      longitudeDelta: CITY_MAP_DELTA,
+    };
+    setRegion(cityRegion);
+    mapRef.current?.animateToRegion(cityRegion, duration);
+  };
+
   // Adjust camera to show products
   const adjustCameraToProducts = (productsData) => {
     if (!productsData || !Array.isArray(productsData) || !mapRef.current) return;
@@ -328,33 +346,68 @@ const MainMapListingScreen: React.FC = () => {
     console.log("📍 Products with valid locations:", productsWithLocation.length);
 
     if (productsWithLocation.length === 0) {
-      // No products with location, focus on user
       getCurrentLocation();
       return;
     }
 
     if (productsWithLocation.length === 1) {
-      // Single product - focus on it with close zoom
       const product = productsWithLocation[0];
-      mapRef.current.animateToRegion({
-        latitude: parseFloat(product?.location?.lat),
-        longitude: parseFloat(product?.location?.lng),
-        latitudeDelta: 0.01,
-        longitudeDelta: 0.01,
-      }, 1000);
-    } else {
-      // Multiple products - calculate bounds to fit all
-      const coordinates = productsWithLocation.map(product => ({
-        latitude: parseFloat(product?.location?.lat),
-        longitude: parseFloat(product?.location?.lng),
-      }));
-
-      // Fit all products on screen
-      mapRef.current.fitToCoordinates(coordinates, {
-        edgePadding: { top: 50, right: 50, bottom: 150, left: 50 },
-        animated: true,
-      });
+      animateToCityRegion(
+        parseFloat(product?.location?.lat),
+        parseFloat(product?.location?.lng)
+      );
+      return;
     }
+
+    const lats = productsWithLocation.map((product) =>
+      parseFloat(product.location.lat)
+    );
+    const lngs = productsWithLocation.map((product) =>
+      parseFloat(product.location.lng)
+    );
+    const latSpan = Math.max(...lats) - Math.min(...lats);
+    const lngSpan = Math.max(...lngs) - Math.min(...lngs);
+
+    if (latSpan > 0.15 || lngSpan > 0.15) {
+      if (userLocation) {
+        animateToCityRegion(userLocation.latitude, userLocation.longitude);
+      } else {
+        getCurrentLocation();
+      }
+      return;
+    }
+
+    const coordinates = productsWithLocation.map((product) => ({
+      latitude: parseFloat(product?.location?.lat),
+      longitude: parseFloat(product?.location?.lng),
+    }));
+
+    mapRef.current.fitToCoordinates(coordinates, {
+      edgePadding: { top: 80, right: 50, bottom: mapBottomPadding + 50, left: 50 },
+      animated: true,
+    });
+  };
+
+  const fetchAddressForCoords = async (latitude: number, longitude: number) => {
+    try {
+      const places = await Location.reverseGeocodeAsync({ latitude, longitude });
+      if (places?.length) {
+        const place = places[0];
+        const formattedAddress = [
+          place.name,
+          place.street,
+          place.district,
+          place.city,
+        ]
+          .filter(Boolean)
+          .join(", ");
+        setUserAddress(formattedAddress || "Current location");
+        return;
+      }
+    } catch (error) {
+      console.warn("Reverse geocode failed:", error);
+    }
+    setUserAddress("Current location");
   };
 
   // Get current location
@@ -370,19 +423,15 @@ const MainMapListingScreen: React.FC = () => {
         accuracy: Location.Accuracy.Balanced,
       });
 
-      const newRegion = {
+      setUserLocation({
         latitude: location.coords.latitude,
         longitude: location.coords.longitude,
-        latitudeDelta: 0.01,
-        longitudeDelta: 0.01,
-      };
-
-      setRegion(newRegion);
-
-      if (mapRef.current) {
-        // @ts-ignore
-        mapRef.current.animateToRegion(newRegion, 1000);
-      }
+      });
+      fetchAddressForCoords(location.coords.latitude, location.coords.longitude);
+      animateToCityRegion(
+        location.coords.latitude,
+        location.coords.longitude
+      );
     } catch (error) {
       console.error("Error getting location:", error);
     }
@@ -420,9 +469,34 @@ const MainMapListingScreen: React.FC = () => {
   };
 
   useEffect(() => {
-    getStatus()
+    getStatus();
     fetchMainCategories();
+    getCurrentLocation();
   }, []);
+
+  useEffect(() => {
+    const listenerId = bottomSheetHeight.addListener(({ value }) => {
+      setMapBottomPadding(value);
+    });
+
+    return () => {
+      bottomSheetHeight.removeListener(listenerId);
+    };
+  }, [bottomSheetHeight]);
+
+  useEffect(() => {
+    if (!userLocation || !mapRef.current) return;
+
+    const timer = setTimeout(() => {
+      animateToCityRegion(
+        userLocation.latitude,
+        userLocation.longitude,
+        400
+      );
+    }, 150);
+
+    return () => clearTimeout(timer);
+  }, [userLocation]);
 
   const getStatus = async () => {
     const status = await AsyncStorage.getItem("mapIntroShown");
@@ -501,22 +575,31 @@ const MainMapListingScreen: React.FC = () => {
           provider={PROVIDER_GOOGLE}
           style={styles.map}
           initialRegion={region}
-          showsUserLocation
+          showsUserLocation={!!userLocation}
+          userLocation={
+            userLocation
+              ? {
+                  latitude: userLocation.latitude,
+                  longitude: userLocation.longitude,
+                  title: userAddress || "Fetching address...",
+                }
+              : undefined
+          }
           showsMyLocationButton={false}
-          ref={mapRef}
-          onMapReady={() => {
-            if (activeCategory?.id) {
-              setTimeout(() => {
-                focusCameraOnProducts(activeCategory?.id, 'mainCategory');
-              }, 1000);
-            }
+          mapPadding={{
+            top: hp(10),
+            bottom: mapBottomPadding,
+            left: 0,
+            right: 0,
           }}
+          ref={mapRef}
         />
 
         {/* Filters Overlay */}
-        <View style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 10 }}>
+        <View style={styles.filterOverlay}>
           <ScrollView
             horizontal
+            style={styles.filterScroll}
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.filterRow}
           >
@@ -529,7 +612,7 @@ const MainMapListingScreen: React.FC = () => {
               ]}
               onPress={() => setShowListTypeModal(true)}
             >
-              <Text style={styles.filterText}>Listing Type</Text>
+              <Text style={styles.filterText} numberOfLines={1}>Listing Type</Text>
               <MaterialIcons name="arrow-drop-down" size={wp(5)} color="#555" />
             </TouchableOpacity>
 
@@ -542,7 +625,7 @@ const MainMapListingScreen: React.FC = () => {
                   setSelectedListType(prev => prev.filter(t => t !== type));
                 }}
               >
-                <Text style={[styles.filterText, styles.activeFilterText]}>
+                <Text style={[styles.filterText, styles.activeFilterText]} numberOfLines={1}>
                   {type}
                 </Text>
                 <TouchableOpacity
@@ -587,6 +670,7 @@ const MainMapListingScreen: React.FC = () => {
                       (item === "Quick Response" && isQuickResponseActive)
                     ) && styles.activeFilterText,
                   ]}
+                  numberOfLines={1}
                 >
                   {item === "Distance" && selectedDistance ? selectedDistance : item}
                 </Text>
@@ -661,11 +745,9 @@ const MainMapListingScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
-        {/* Scrollable Content */}
-        <ScrollView
-          style={styles.bottomContent}
-          showsVerticalScrollIndicator={false}
-        >
+        {/* Bottom Sheet Content */}
+        <View style={styles.bottomContent}>
+          <View style={styles.bottomStickySection}>
           <View style={styles.categoriesHeader}>
             <Text style={styles.sectionTitle}>Categories</Text>
 
@@ -694,24 +776,39 @@ const MainMapListingScreen: React.FC = () => {
             contentContainerStyle={styles.categoriesRow}
           >
             {categories.map((item) => (
-              <TouchableOpacity
-                key={item.id}
-                style={[
-                  styles.categoryItem,
-                  // activeCategory?.id === item.id && styles.activeCategoryItem
-                ]}
-                onPress={() => handleMainCategorySelect(item)}
-              >
-                <View style={styles.iconCircle}>
-                  <Image
-                    source={{ uri: IMAGE_BASE_URL + item.image }}
-                    style={styles.categoryIcon}
-                  />
+              <View key={item.id} style={styles.categoryWrapper}>
+                <TouchableOpacity
+                  activeOpacity={1}
+                  style={styles.categoryItem}
+                  onPress={() => handleMainCategorySelect(item)}
+                >
+                  <View style={styles.iconSquare}>
+                    <Image
+                      source={{ uri: IMAGE_BASE_URL + item.image }}
+                      style={styles.categoryIcon}
+                    />
+                  </View>
+                  <Text
+                    style={[
+                      styles.categoryText,
+                      activeCategory?.id === item.id && styles.activeCategoryText,
+                    ]}
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                  >
+                    {item.name}
+                  </Text>
+                </TouchableOpacity>
+                <View style={styles.categoryIndicatorSlot}>
+                  <View style={styles.categoryLineGraySegment} />
+                  {activeCategory?.id === item.id && (
+                    <View style={styles.activeCategoryLine} />
+                  )}
                 </View>
-                <Text style={styles.categoryText}>{item.name}</Text>
-              </TouchableOpacity>
+              </View>
             ))}
           </ScrollView>
+          <View style={styles.categorySeparator} />
 
           <ScrollView
             horizontal
@@ -751,10 +848,15 @@ const MainMapListingScreen: React.FC = () => {
               </TouchableOpacity>
             ))}
           </ScrollView>
+          </View>
 
-          {/* BHK Section */}
-          <View style={styles.bhkSection}>
-            <Text style={styles.bhkSectionTitle}>Properties</Text>
+          {/* Items Grid - Vertical Scroll */}
+          <ScrollView
+            style={styles.bhkScrollContainer}
+            contentContainerStyle={styles.bhkScrollContent}
+            nestedScrollEnabled
+            showsVerticalScrollIndicator={false}
+          >
             <View style={styles.bhkRowsContainer}>
               {bhkRows.map((row, rowIndex) => (
                 <View key={rowIndex} style={styles.bhkRow}>
@@ -763,8 +865,7 @@ const MainMapListingScreen: React.FC = () => {
                       key={bhk.id}
                       style={[
                         styles.bhkItem,
-                        // Add margin right to all except the last item in row
-                        index < row.length - 1 && styles.bhkItemWithMargin
+                        index < row.length - 1 && styles.bhkItemWithMargin,
                       ]}
                       onPress={() => handleSuperSubCategorySelect(bhk)}
                     >
@@ -772,18 +873,20 @@ const MainMapListingScreen: React.FC = () => {
                         source={{ uri: IMAGE_BASE_URL + bhk.image }}
                         style={styles.bhkImage}
                       />
-                      <Text style={styles.bhkText} numberOfLines={2}>{bhk.name}</Text>
+                      <Text style={styles.bhkText} numberOfLines={2}>
+                        {bhk.name}
+                      </Text>
                     </TouchableOpacity>
                   ))}
-                  {/* Add empty items to fill the row if less than 4 */}
-                  {row.length < 4 && Array.from({ length: 4 - row.length }).map((_, index) => (
-                    <View key={`empty-${index}`} style={styles.emptyBhkItem} />
-                  ))}
+                  {row.length < 4 &&
+                    Array.from({ length: 4 - row.length }).map((_, index) => (
+                      <View key={`empty-${index}`} style={styles.emptyBhkItem} />
+                    ))}
                 </View>
               ))}
             </View>
-          </View>
-        </ScrollView>
+          </ScrollView>
+        </View>
       </Animated.View>
 
       <ExampleListingModalMap visible={introVisible} onClose={() => { setInroVisible(false) }} />
@@ -899,10 +1002,24 @@ const styles = StyleSheet.create({
     padding: wp(2.5),
     elevation: 3,
   },
+  filterOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    width: "100%",
+    alignSelf: "stretch",
+    zIndex: 10,
+    paddingHorizontal: wp(2),
+  },
+  filterScroll: {
+    width: "100%",
+  },
   filterRow: {
     flexDirection: "row",
-    paddingHorizontal: wp(2),
+    alignItems: "center",
     marginTop: hp(1.5),
+    paddingRight: wp(2),
   },
   filterBtn: {
     flexDirection: "row",
@@ -910,13 +1027,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#ccc",
     borderRadius: wp(2.8),
-    paddingHorizontal: wp(4),
-    paddingVertical: hp(0.6),
-    marginRight: wp(2),
+    paddingHorizontal: wp(2.5),
+    paddingVertical: hp(0.8),
+    marginRight: wp(1.5),
     backgroundColor: "#fff",
   },
   activeFilter: { borderColor: "#6C63FF" },
-  filterText: { fontSize: wp(3.5), color: "#555" },
+  filterText: { fontSize: wp(2.8), color: "#555", flexShrink: 0 },
   activeFilterText: { color: "#000", fontWeight: "600" },
 
   // Map controls inside map
@@ -1005,7 +1122,10 @@ const styles = StyleSheet.create({
   bottomContent: {
     flex: 1,
     paddingHorizontal: wp(4),
-    paddingBottom: hp(2),
+  },
+  bottomStickySection: {
+    backgroundColor: "#FFFFFF",
+    zIndex: 2,
   },
   categoriesHeader: {
     flexDirection: "row",
@@ -1029,26 +1149,43 @@ const styles = StyleSheet.create({
   },
   categoriesRow: {
     flexDirection: "row",
-    paddingBottom: hp(1),
+    // paddingBottom: hp(0.8),
   },
-  categoryItem: {
-    alignItems: "center",
-    paddingBottom: hp(0.5),
-    borderBottomWidth: 2,
-    borderColor: "transparent",
-    borderTopLeftRadius: wp(2),
-    borderTopRightRadius: wp(2),
+  categoryWrapper: {
     width: wp(22),
     marginRight: wp(2),
+    alignItems: "center",
   },
-  activeIndicator: {
-    position: "absolute",
-    bottom: -2.5,
+  categoryIndicatorSlot: {
     width: "100%",
-    height: 4.5,
+    height: 3,
+    marginTop: hp(2),
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+  },
+  categoryLineGraySegment: {
+    // position: "absolute",
+    // left: 0,
+    // right: 0,
+    // top: 0,
+    // height: 3,
+    // backgroundColor: "#E0E0E0",
+  },
+  categoryItem: {
+    width: "100%",
+    alignItems: "center",
+  },
+  activeCategoryText: {
+    color: "#000",
+    fontWeight: "bold",
+  },
+  activeCategoryLine: {
+    width: "100%",
+    height: 7,
     backgroundColor: "#6C63FF",
-    borderTopLeftRadius: wp(2),
-    borderTopRightRadius: wp(2),
+    borderRadius: wp(1.5),
+    zIndex: 1,
   },
   categoryImage: {
     width: wp(12),
@@ -1060,45 +1197,47 @@ const styles = StyleSheet.create({
   },
   categoryText: {
     marginTop: hp(0.5),
-    fontSize: wp(3.2),
-    color: "#000"
+    fontSize: wp(2.5),
+    color: "#000",
+    textAlign: "center",
+    width: "100%",
+    paddingHorizontal: wp(0.5),
   },
   propertyTabs: {
     flexDirection: "row",
     alignItems: "center",
-    marginVertical: hp(1),
+    paddingBottom: hp(0.8),
   },
   propertyTab: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     borderWidth: 1,
     borderColor: "#ccc",
     borderRadius: wp(3),
     marginRight: wp(3),
     paddingHorizontal: wp(2),
-    paddingVertical: hp(0.8),
+    // paddingVertical: hp(0.8),
     backgroundColor: "#fff",
   },
   activePropertyTab: { borderColor: "#6C63FF" },
   propertyTabImage: {
     width: wp(6),
     height: wp(6),
-    resizeMode: "contain",
-    marginRight: wp(2),
+    // resizeMode: "contain",
+    // marginRight: wp(2),
   },
-  propertyTabText: { fontSize: wp(3.6), color: "#555" },
+  propertyTabText: { fontSize: wp(2.5), color: "#555",paddingVertical: hp(1)},
   activePropertyTabText: { color: "#000", fontWeight: "bold" },
 
   // BHK Section Styles
-  bhkSection: {
-    marginTop: hp(1),
-    marginBottom: hp(2),
+  bhkScrollContainer: {
+    flex: 1,
+    marginTop: hp(0.5),
+    // maxHeight: hp(25),
   },
-  bhkSectionTitle: {
-    fontSize: wp(4),
-    fontFamily: "Poppins-Medium",
-    marginBottom: hp(1.5),
-    color: "#000",
+  bhkScrollContent: {
+    paddingBottom: hp(2),
   },
   bhkRowsContainer: {
     flexDirection: "column",
@@ -1127,24 +1266,19 @@ const styles = StyleSheet.create({
     marginBottom: hp(0.5),
   },
   bhkText: {
-    fontSize: wp(3),
+    fontSize: wp(2.5),
     color: "#000",
     fontFamily: "Poppins-Medium",
     textAlign: "center",
     paddingHorizontal: 2,
   },
-  iconCircle: {
-    width: wp(16),
-    height: wp(16),
-    borderRadius: wp(8),
+  iconSquare: {
+    width: wp(14),
+    height: wp(14),
+    borderRadius: wp(1.5),
     backgroundColor: "#fff",
     alignItems: "center",
     justifyContent: "center",
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
     borderWidth: 1,
     borderColor: "#eee",
   },
@@ -1152,5 +1286,11 @@ const styles = StyleSheet.create({
     width: wp(10),
     height: wp(10),
     resizeMode: "contain",
+  },
+  categorySeparator: {
+    width: "100%",
+    height: 1,
+    backgroundColor: "#E0E0E0",
+    marginBottom: hp(1),
   },
 });

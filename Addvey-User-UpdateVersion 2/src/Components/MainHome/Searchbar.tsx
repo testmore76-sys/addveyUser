@@ -12,7 +12,7 @@ import {
   widthPercentageToDP as wp,
   heightPercentageToDP as hp,
 } from "react-native-responsive-screen";
-import { useNavigation } from "@react-navigation/native";
+import { useIsFocused, useNavigation } from "@react-navigation/native";
 import { useVoiceRecognition } from "../../hooks/useVoiceRecognition";
 
 const SearchBar: React.FC<any> = ({ onPress }) => {
@@ -25,6 +25,7 @@ const SearchBar: React.FC<any> = ({ onPress }) => {
     resetResults,
   } = useVoiceRecognition();
   const navigation = useNavigation<any>();
+  const isFocused = useIsFocused();
   const [voiceText, setVoiceText] = useState("");
 
   const handleOpenSearch = () => {
@@ -38,6 +39,14 @@ const SearchBar: React.FC<any> = ({ onPress }) => {
   };
 
   useEffect(() => {
+    if (!isFocused) {
+      if (results.length > 0 || partialResults.length > 0) {
+        resetResults();
+        setVoiceText("");
+      }
+      return;
+    }
+
     if (results && results.length > 0 && results[0]) {
       const finalText = String(results[0]);
       setVoiceText(finalText);
@@ -46,7 +55,7 @@ const SearchBar: React.FC<any> = ({ onPress }) => {
       }
       resetResults();
     }
-  }, [results]);
+  }, [results, isFocused, onPress, partialResults.length]);
 
   useEffect(() => {
     if (partialResults && partialResults.length > 0 && partialResults[0]) {
@@ -208,12 +217,12 @@ const styles = StyleSheet.create({
   },
   staticText: {
     color: "#aaa",
-    fontSize: hp(1.6),
+    fontSize: hp(1.2),
     fontWeight: "500",
   },
   categoryAnimatedText: {
     color: "#8d8b8bff",
-    fontSize: hp(1.6),
+    fontSize: hp(1.2),
     fontWeight: "bold",
   },
   voicePreviewText: {

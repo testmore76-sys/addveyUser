@@ -392,9 +392,10 @@ const HomeTypeScreen: React.FC = () => {
 
             {/* AddCardPreview with horizontal margin */}
             <View style={styles.cardWrapper}>
-                <AddCardPreview 
-                hideFilter={true} 
-                disableListScroll={true}
+                <AddCardPreview
+                  hideFilter={true}
+                  disableListScroll={true}
+                  enableFilterModal={true}
                 />
             </View>
 
